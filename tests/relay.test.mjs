@@ -53,13 +53,27 @@ async function exercise(t, base) {
     a.send(msg);
     await a.next(msg.type);
   }
+  a.send({ type: "challenge_add", challenge: { id: "c_1", author: "spoof", text: "Why use this over Slack?", createdAt: 1 } });
+  const added = await a.next("challenge_add");
+  assert.equal(added.challenge.author, "a");
+  assert.equal(added.challenge.text, "Why use this over Slack?");
+  assert.equal(added.challenge.resolved, false);
+  assert.ok(added.challenge.createdAt > 1);
   const b = await client(t, base, "ABC");
   b.send(join("b"));
-  assert.deepEqual((await b.next("snapshot")).state, {
+  const { challenges: found, ...snapB } = (await b.next("snapshot")).state;
+  assert.deepEqual(found, [{ ...added.challenge }]);
+  assert.deepEqual(snapB, {
     players: [{ ...player("a"), status: "idle" }, player("b")],
     bus: "ready ✓", timer, chaos: "swap",
   });
   assert.equal((await a.next("join")).playerId, "b");
+  b.send({ type: "challenge_answer", id: "c_1", answer: "  It is solo first.  " });
+  assert.equal((await a.next("challenge_answer")).answer, "It is solo first.");
+  await b.next("challenge_answer");
+  a.send({ type: "challenge_resolve", id: "c_1", resolved: true });
+  assert.equal((await b.next("challenge_resolve")).resolved, true);
+  await a.next("challenge_resolve");
   const other = await client(t, base, "other");
   other.send(join("a"));
   assert.equal((await other.next("snapshot")).state.bus, "");
@@ -78,7 +92,11 @@ async function exercise(t, base) {
   assert.equal((await once(bad.ws, "close"))[0], 1008);
   const c = await client(t, base, "abc");
   c.send(join("c"));
-  assert.equal((await c.next("snapshot")).state.bus, "ready ✓");
+  const snapC = (await c.next("snapshot")).state;
+  assert.equal(snapC.bus, "ready ✓");
+  assert.equal(snapC.challenges.length, 1);
+  assert.equal(snapC.challenges[0].answer, "It is solo first.");
+  assert.equal(snapC.challenges[0].resolved, true);
   a.send({ type: "leave" });
   assert.equal((await c.next("leave")).playerId, "a");
   c.ws.send("{");

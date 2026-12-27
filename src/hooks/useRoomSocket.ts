@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applyEvent, clientMessage, emptyRoom, LOCK_TTL_MS, roomCode, serverMessage,
-  type ClientMessage, type FileLock, type Player, type RoomEvent, type TimerState, type ServerMessage,
+  type Challenge, type ClientMessage, type FileLock, type Player, type RoomEvent, type TimerState, type ServerMessage,
 } from "../types/protocol.ts";
 
 type Status = "offline" | "connecting" | "connected" | "reconnecting" | "error";
@@ -161,6 +161,9 @@ export function useRoomSocket(
     setTimer: (timer: TimerState) => send({ type: "timer", timer }),
     setChaos: (modifier: string | null) => send({ type: "chaos", modifier }),
     gitSync: (branch: string, commit: string) => send({ type: "git_sync", branch, commit }),
+    addChallenge: (challenge: Challenge) => send({ type: "challenge_add", challenge }),
+    answerChallenge: (id: string, answer: string) => send({ type: "challenge_answer", id, answer }),
+    resolveChallenge: (id: string, resolved: boolean) => send({ type: "challenge_resolve", id, resolved }),
   }), [send]);
 
   return { clockOffset, status, error, room, events, locks, ...actions };

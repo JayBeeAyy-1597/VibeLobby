@@ -8,6 +8,7 @@ import {
   Monitor,
   PanelLeft,
   SquareTerminal,
+  Swords,
   TriangleAlert,
   UserPlus,
   Users,
@@ -32,11 +33,12 @@ import {
   type AgentProfile,
   type PresetId,
 } from "../lib/profiles";
-import type { ServerMessage } from "../types/protocol";
+import type { Challenge, ServerMessage } from "../types/protocol";
 import type { Session } from "./LobbyScreen";
 import FileTree from "./FileTree";
 import AgentBusPanel from "./AgentBusPanel";
 import AgentChat from "./AgentChat";
+import Challenges from "./Challenges";
 import AgentSwitcher, { type SwitchChoice } from "./AgentSwitcher";
 import InviteModal from "./InviteModal";
 import ProfileModal from "./ProfileModal";
@@ -47,7 +49,7 @@ import { Battle, Push } from "./RoomTools";
 const modifiers = ["Blind Preview", "Swap Alert", "No Undo"];
 const platform = detectPlatform();
 let watcher = Promise.resolve();
-type Tab = "chat" | "room" | "preview" | "terminal";
+type Tab = "chat" | "room" | "challenges" | "preview" | "terminal";
 
 /**
  * The coding workspace. Opens solo with your agent. A room is optional: press
@@ -89,6 +91,8 @@ export default function Cockpit({
   const [clock, setClock] = useState(Date.now());
   const [watchError, fail] = useState("");
   const [unread, setUnread] = useState(0);
+  const [challengeUnread, setChallengeUnread] = useState(0);
+  const [agentPrompt, setAgentPrompt] = useState<{ id: string; text: string } | null>(null);
   const [shellReady, setReady] = useState(false);
   const [queued, setQueued] = useState<string | null>(null);
   const log = useRef<Line[]>([]);
@@ -160,6 +164,17 @@ export default function Cockpit({
       case "git_sync":
         add("pushed", event.branch + " · " + event.commit);
         break;
+      case "challenge_add":
+        add("posted a challenge", event.challenge.text);
+        if (event.playerId !== id && tabRef.current !== "challenges")
+          setChallengeUnread((n) => n + 1);
+        break;
+      case "challenge_answer":
+        add("answered a challenge", event.answer);
+        break;
+      case "challenge_resolve":
+        add(event.resolved ? "resolved a challenge" : "reopened a challenge");
+        break;
       case "chaos":
         add("set Chaos Mode to", event.modifier ?? "Off");
         break;
@@ -213,10 +228,11 @@ export default function Cockpit({
 
   useEffect(() => {
     if (tab === "room") setUnread(0);
+    if (tab === "challenges") setChallengeUnread(0);
   }, [tab]);
 
   useEffect(() => {
-    if (!code && tab === "room") setTab("chat");
+    if (!code && (tab === "room" || tab === "challenges")) setTab("chat");
   }, [code, tab]);
 
   // After launching a CLI, wait for its first paint to go quiet, then type the
@@ -424,6 +440,32 @@ export default function Cockpit({
     setRoom("");
     setConflict(null);
     notice("You are back in solo mode. Your agent session is still running.");
+  }
+
+  function addChallenge(text: string) {
+    const challenge: Challenge = {
+      id: "c_" + crypto.randomUUID().replace(/-/g, "").slice(0, 12),
+      author: name,
+      text,
+      createdAt: Date.now(),
+    };
+    if (!socket.addChallenge(challenge)) {
+      notice("Challenge not sent. Check the relay connection.");
+      return false;
+    }
+    return true;
+  }
+
+  function askAgent(item: Challenge) {
+    const prompt = `[Challenge from ${item.author}]: "${item.text}"\n\nAnswer this challenge for my teammate. Say what is true, what you disagree with, and what you would change. If the code or the Co-op Brain should change, make the edit.`;
+    setTab("chat");
+    if (tui) {
+      sendPrompt(prompt);
+      notice(`Challenge sent to ${label}.`);
+      return;
+    }
+    setAgentPrompt({ id: crypto.randomUUID(), text: prompt });
+    notice(`Challenge ready in Agent Chat. Press Enter to send it to ${label}.`);
   }
 
   const conflictSeconds = conflict
@@ -658,6 +700,16 @@ export default function Cockpit({
                 {unread > 0 && <i className="count-badge">{unread}</i>}
               </button>
             )}
+            {code && (
+              <button
+                aria-pressed={tab === "challenges"}
+                onClick={() => setTab("challenges")}
+              >
+                <Swords />
+                Challenges
+                {challengeUnread > 0 && <i className="count-badge">{challengeUnread}</i>}
+              </button>
+            )}
             <button
               aria-pressed={tab === "preview"}
               onClick={() => setTab("preview")}
@@ -713,6 +765,8 @@ export default function Cockpit({
                   notice={notice}
                   solo={!code}
                   onInvite={() => setInvite(true)}
+                  prefill={agentPrompt}
+                  onPrefillUsed={() => setAgentPrompt(null)}
                 />
               )}
             </div>
@@ -724,6 +778,23 @@ export default function Cockpit({
                 chat={socket.chat}
                 online={online}
                 notice={notice}
+              />
+            )}
+            {code && tab === "challenges" && (
+              <Challenges
+                challenges={state.challenges}
+                name={name}
+                online={online}
+                onAdd={addChallenge}
+                onAnswer={(challengeId, answer) => {
+                  if (!socket.answerChallenge(challengeId, answer))
+                    notice("Answer not sent. Check the relay.");
+                }}
+                onResolve={(challengeId, resolved) => {
+                  if (!socket.resolveChallenge(challengeId, resolved))
+                    notice("Could not update the challenge. Check the relay.");
+                }}
+                onAskAgent={askAgent}
               />
             )}
             {tab === "preview" && (

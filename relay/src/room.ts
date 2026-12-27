@@ -1,6 +1,6 @@
 import {
   clientMessage, emptyRoom, MAX_FRAME_BYTES, roomCode,
-  type Player, type SharedState, type ServerMessage,
+  type Challenge, type ClientMessage, type Player, type SharedState, type ServerMessage,
 } from "../../src/types/protocol.ts";
 
 export function route(url: string) {
@@ -23,8 +23,12 @@ export class Room {
   private save: (state: SharedState) => void;
 
   constructor(saved?: SharedState, save: (state: SharedState) => void = () => {}) {
-    const { bus, timer, chaos } = emptyRoom();
-    this.state = saved ?? { bus, timer, chaos };
+    const base = emptyRoom();
+    const { bus, timer, chaos, challenges } = base;
+    // Older persisted rooms have no challenges list yet.
+    this.state = saved
+      ? { ...base, ...saved, challenges: Array.isArray(saved.challenges) ? saved.challenges : [] }
+      : { bus, timer, chaos, challenges };
     this.save = save;
   }
 
@@ -73,6 +77,7 @@ export class Room {
       return;
     }
     if (!player) return peer.close(1008, "Join first");
+    let event: ClientMessage = msg;
     switch (msg.type) {
       case "leave":
         peer.serializeAttachment?.(null);
@@ -85,8 +90,36 @@ export class Room {
       case "bus_update": this.persist({ bus: msg.content }); break;
       case "timer": this.persist({ timer: msg.timer }); break;
       case "chaos": this.persist({ chaos: msg.modifier }); break;
+      case "challenge_add": {
+        // The relay is the source of truth for author and time.
+        const challenge: Challenge = {
+          id: msg.challenge.id,
+          author: player.name.slice(0, 64),
+          text: msg.challenge.text,
+          createdAt: timestamp,
+          resolved: false,
+        };
+        event = { type: "challenge_add", challenge };
+        this.persist({
+          challenges: [...this.state.challenges.filter(c => c.id !== challenge.id), challenge].slice(-200),
+        });
+        break;
+      }
+      case "challenge_answer": {
+        const answer = msg.answer.trim();
+        event = { type: "challenge_answer", id: msg.id, answer };
+        this.persist({ challenges: this.change(msg.id, { answer }) });
+        break;
+      }
+      case "challenge_resolve":
+        this.persist({ challenges: this.change(msg.id, { resolved: msg.resolved }) });
+        break;
     }
-    this.broadcast({ ...msg, playerId: player.id, timestamp });
+    this.broadcast({ ...event, playerId: player.id, timestamp });
+  }
+
+  private change(id: string, patch: Partial<Challenge>): Challenge[] {
+    return this.state.challenges.map(c => c.id === id ? { ...c, ...patch } : c);
   }
 
   private persist(change: Partial<SharedState>) {

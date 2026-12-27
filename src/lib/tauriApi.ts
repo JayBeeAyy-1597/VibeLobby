@@ -17,6 +17,8 @@ export const writeBus = (root: string, content: string) => invoke<void>("write_b
 export const excludeBus = (root: string) => invoke<boolean>("exclude_bus", { root });
 export const gitStatusSummary = (root: string) => invoke<GitSummary>("git_status_summary", { root });
 export const gitCommitPush = (root: string, message: string) => invoke<string>("git_commit_push", { root, message });
+export const githubClone = (url: string, parent: string) =>
+  invoke<string>("github_clone", { url, parent });
 export const startWatching = (root: string) => invoke<void>("start_watching", { root });
 export const stopWatching = () => invoke<void>("stop_watching");
 export const onFileTouched = (callback: (event: FileTouch) => void) =>

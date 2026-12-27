@@ -7,12 +7,12 @@
 [![Windows and macOS](https://img.shields.io/badge/desktop-Windows%20%2F%20macOS-526477)](#download-vibelobby)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df)](#contributing--mit-license)
 
-[Download](#download-vibelobby) · [Why VibeLobby](#why-vibelobby) · [Voice dictation](#local-voice-dictation) · [Co-op Brain](#the-co-op-brain) · [Architecture](docs/ARCHITECTURE.md)
+[Download](#download-vibelobby) · [Why VibeLobby](#why-vibelobby) · [GitHub projects](#open-a-github-project) · [Challenges](#challenges-let-your-friend-challenge-the-code) · [Voice dictation](#local-voice-dictation) · [Co-op Brain](#the-co-op-brain) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Download VibeLobby
 
-[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.2.0/VibeLobby_0.2.0_universal.dmg)
-[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-EXE-0078d4?style=for-the-badge&logo=windows)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.2.0/VibeLobby_0.2.0_x64-setup.exe)
+[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.3.0/VibeLobby_0.3.0_universal.dmg)
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-EXE-0078d4?style=for-the-badge&logo=windows)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.3.0/VibeLobby_0.3.0_x64-setup.exe)
 
 - **Mac (Apple Silicon and Intel):** open the DMG and drag VibeLobby into Applications. The preview is not notarized, so on first launch use right-click → Open.
 - **Windows (x64):** run the installer and follow the setup prompts.
@@ -58,6 +58,8 @@ VibeLobby is the shared live state your agents actually read and act on. Each pe
 | Feature | What you get |
 | --- | --- |
 | Solo-first workspace | Opens straight into Agent Chat in your project. No lobby gate. |
+| Open from GitHub | Paste a repo address, click Clone and open. Your project is ready in one step. |
+| Challenges | Your friend challenges the code or the idea. You send it to your agent with one click. My agent answers, and can edit the code. |
 | Agent Presence | See who is in the room, which CLI they use, and what they are doing. |
 | Co-op Brain | Ideas, decisions and handoffs in `.agent-bus.md` inside your repo. Every agent reads it. Live-synced in a room, in git otherwise. |
 | Local voice dictation | Press the mic and talk. A local Whisper model turns speech into text on your computer. Free, offline after one download. |
@@ -77,6 +79,28 @@ The Co-op Brain is one Markdown file in the root of your project: `.agent-bus.md
 - **Alone:** the brain is saved in the repo, so it travels with your code. Commit it.
 - **With friends:** in a room it syncs live in milliseconds. When you invite someone into a fresh room, your solo brain comes with you.
 - **Share it across machines:** push the repo to GitHub — teammates pull the brain with the code. Or keep the repo in a Google Drive folder to share the whole project and brain through Drive.
+
+## Open a GitHub project
+
+On the start screen, click **GitHub** next to the project folder.
+
+1. Paste the repo address: `https://github.com/owner/repo`, `git@github.com:owner/repo.git` or `owner/repo`.
+2. Choose where to save it. **Browse** opens the folder picker.
+3. Click **Clone and open**. VibeLobby runs `git clone` into a new folder named after the repo and opens it as your project.
+
+Private repos use your GitHub sign-in on this computer. If the folder already exists, open it locally with **Browse**.
+
+## Challenges: let your friend challenge the code
+
+Your friend can push back on the code and the ideas from inside the lobby.
+
+1. In a room, open the **Challenges** tab.
+2. **Post a challenge.** Example: *Why would I use this instead of Slack?* or *This merge logic looks wrong.*
+3. On a teammate's challenge, click **Ask my agent**. The challenge goes to Agent Chat as a ready prompt. Press Enter.
+4. Your agent answers: what is true, what it disagrees with, and what it would change. It can edit the code or the Co-op Brain in the same turn.
+5. Write the answer in the challenge card and click **Resolve**. Everyone sees the answer and the room timeline.
+
+Challenges stay in the room, so people who join later see open and answered challenges too.
 
 ## Local voice dictation
 
@@ -109,7 +133,7 @@ Local shell, Git, files               Local shell, Git, files
                                + SQLite Durable Object
 ```
 
-Each client runs its own CLI locally. The relay shares presence, room chat, the Co-op Brain, the timer and Chaos Mode. Use Git to exchange source changes. The Node relay forgets rooms on exit. Cloudflare persists the brain, timer and Chaos state.
+Each client runs its own CLI locally. The relay shares presence, room chat, challenges, the Co-op Brain, the timer and Chaos Mode. Use Git to exchange source changes. The Node relay forgets rooms on exit. Cloudflare persists the brain, timer and Chaos state.
 
 ## Local quickstart
 

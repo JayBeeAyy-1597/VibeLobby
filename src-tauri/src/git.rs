@@ -96,6 +96,88 @@ pub(crate) async fn exclude_bus(root: String) -> Reply<bool> {
     .await
 }
 
+/// Accept `https://github.com/owner/repo(.git)`, `git@github.com:owner/repo(.git)`
+/// or `owner/repo` and return the https clone URL plus the folder name.
+fn github_url(raw: &str) -> Reply<(String, String)> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    let trimmed = trimmed.strip_suffix(".git").unwrap_or(trimmed);
+    let rest = trimmed
+        .strip_prefix("https://github.com/")
+        .or_else(|| trimmed.strip_prefix("http://github.com/"))
+        .or_else(|| trimmed.strip_prefix("git@github.com:"))
+        .unwrap_or(trimmed);
+    let mut parts = rest.split('/');
+    let (owner, repo) = match (parts.next(), parts.next(), parts.next()) {
+        (Some(owner), Some(repo), None) => (owner, repo),
+        _ => return Err("Use a GitHub repository address like https://github.com/owner/repo".into()),
+    };
+    let valid = |value: &str| {
+        !value.is_empty()
+            && value.len() <= 100
+            && !value.starts_with('.')
+            && value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    };
+    if !valid(owner) || !valid(repo) {
+        return Err("Use a GitHub repository address like https://github.com/owner/repo".into());
+    }
+    Ok((format!("https://github.com/{owner}/{repo}.git"), repo.to_owned()))
+}
+
+fn clone_hint(line: &str) -> String {
+    let lower = line.to_ascii_lowercase();
+    if lower.contains("not found") || lower.contains("does not exist") || lower.contains("404") {
+        "Repository not found. Check the address, or sign in for private repositories.".into()
+    } else if lower.contains("authentication")
+        || lower.contains("username")
+        || lower.contains("permission denied")
+    {
+        "GitHub asked for a sign-in. Sign in on this computer, or check that this account can read the repository.".into()
+    } else {
+        format!("Clone failed. {}", line.trim())
+    }
+}
+
+/// Clone a GitHub repository into `parent/<repo>` and return the new folder.
+#[tauri::command]
+pub(crate) async fn github_clone(url: String, parent: String) -> Reply<String> {
+    blocking(move || {
+        let (remote, name) = github_url(&url)?;
+        let parent_dir = directory(parent)?;
+        let dest = parent_dir.join(&name);
+        if dest.exists() {
+            return Err(format!(
+                "A folder named {name} already exists there. Choose another folder, or open it locally with Browse."
+            ));
+        }
+        let mut cmd = Command::new("git");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        let dest_arg = dest.to_string_lossy().into_owned();
+        let out = cmd
+            .current_dir(&parent_dir)
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .args(["clone", "--", &remote, &dest_arg])
+            .output()
+            .map_err(|e| format!("Cannot run git: {e}"))?;
+        if !out.status.success() {
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            let line = stderr
+                .lines()
+                .map(str::trim)
+                .find(|line| line.starts_with("fatal:") || line.starts_with("error:") || !line.is_empty())
+                .unwrap_or("git clone failed");
+            return Err(clone_hint(line));
+        }
+        Ok(dest_arg)
+    })
+    .await
+}
+
 #[tauri::command]
 pub(crate) async fn git_status_summary(root: String) -> Reply<Summary> {
     blocking(move || summary(&directory(root)?)).await
@@ -152,4 +234,29 @@ pub(crate) async fn git_commit_push(root: String, message: String) -> Reply<Stri
         Ok(sha)
     })
     .await
+}
+
+#[cfg(test)]
+mod clone_tests {
+    use super::{clone_hint, github_url};
+
+    #[test]
+    fn github_addresses_are_normalized() {
+        let (url, name) = github_url("https://github.com/Aaron/YAP.git/").unwrap();
+        assert_eq!(url, "https://github.com/Aaron/YAP.git");
+        assert_eq!(name, "YAP");
+        assert_eq!(github_url("owner/repo").unwrap().0, "https://github.com/owner/repo.git");
+        assert_eq!(github_url("git@github.com:owner/repo.git").unwrap().1, "repo");
+        assert!(github_url("https://gitlab.com/owner/repo").is_err());
+        assert!(github_url("https://github.com/onlyowner").is_err());
+        assert!(github_url("https://github.com/../evil").is_err());
+        assert!(github_url("").is_err());
+    }
+
+    #[test]
+    fn clone_errors_are_friendly() {
+        assert!(clone_hint("fatal: repository 'x' not found").contains("Repository not found"));
+        assert!(clone_hint("fatal: Authentication failed").contains("sign-in"));
+        assert!(clone_hint("fatal: something else").starts_with("Clone failed."));
+    }
 }

@@ -173,6 +173,8 @@ export default function AgentChat({
   notice,
   solo = true,
   onInvite,
+  prefill,
+  onPrefillUsed,
 }: {
   agentKey: PresetId;
   agentLabel: string;
@@ -186,6 +188,8 @@ export default function AgentChat({
   notice: (message: string) => void;
   solo?: boolean;
   onInvite?: () => void;
+  prefill?: { id: string; text: string } | null;
+  onPrefillUsed?: () => void;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
@@ -203,6 +207,14 @@ export default function AgentChat({
       area.current?.focus();
     },
   });
+
+  // A challenge from the room becomes a ready-to-send prompt for this agent.
+  useEffect(() => {
+    if (!prefill) return;
+    setDraft(prefill.text);
+    area.current?.focus();
+    onPrefillUsed?.();
+  }, [prefill, onPrefillUsed]);
 
   useEffect(() => {
     if (!active) return;

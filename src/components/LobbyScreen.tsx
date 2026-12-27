@@ -3,13 +3,14 @@ import {
   ArrowRight,
   Check,
   FolderOpen,
+  GitFork,
   Sparkles,
   SquareTerminal,
   Unplug,
   X,
 } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { checkCli } from "../lib/tauriApi";
+import { checkCli, githubClone } from "../lib/tauriApi";
 import { agentCommand, pickableAgents } from "../lib/agents";
 import {
   cloneProfile,
@@ -180,6 +181,10 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
   const [profiles, setProfiles] = useState<AgentProfile[]>(() => loadProfiles());
   const [editing, setEditing] = useState<AgentProfile | null>(null);
   const [adding, setAdding] = useState<PresetId | null>(null);
+  const [github, setGithub] = useState(false);
+  const [repo, setRepo] = useState("");
+  const [parent, setParent] = useState("");
+  const [cloning, setCloning] = useState(false);
   const change = (patch: Partial<Preferences>) => set((prev) => ({ ...prev, ...patch }));
   const { agent, custom, root, name, profileId } = prefs;
   const preset = (presetIds.includes(prefs.preset as PresetId)
@@ -250,6 +255,40 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
     }
   }
 
+  async function pickParent() {
+    try {
+      const folder = await open({
+        directory: true,
+        multiple: false,
+        title: "Choose where to save the project",
+      });
+      if (folder) {
+        setParent(folder);
+        fail("");
+      }
+    } catch {
+      fail("Open VibeLobby in the desktop app to browse folders.");
+    }
+  }
+
+  async function cloneRepo() {
+    if (!repo.trim())
+      return fail("Paste a GitHub repository address, like https://github.com/owner/repo.");
+    if (!parent.trim()) return fail("Choose the folder where the project should be saved.");
+    setCloning(true);
+    fail("");
+    try {
+      const folder = await githubClone(repo.trim(), parent.trim());
+      change({ root: folder });
+      setGithub(false);
+      setRepo("");
+    } catch (err) {
+      fail(String(err));
+    } finally {
+      setCloning(false);
+    }
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim()) return fail("Enter your display name.");
@@ -295,6 +334,10 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
               <li>
                 <Sparkles />
                 One shared brain for ideas, in your repo.
+              </li>
+              <li>
+                <Sparkles />
+                Open a GitHub repo. Teammates challenge code and ideas in one click.
               </li>
             </ul>
           </div>
@@ -424,10 +467,63 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
                     <FolderOpen />
                     Browse
                   </button>
+                  <button
+                    type="button"
+                    aria-expanded={github}
+                    onClick={() => {
+                      setGithub((open) => !open);
+                      fail("");
+                    }}
+                  >
+                    <GitFork />
+                    GitHub
+                  </button>
                 </div>
+                {github && (
+                  <div className="github-open">
+                    <label>
+                      GitHub repository
+                      <input
+                        className="mono"
+                        value={repo}
+                        onChange={(e) => setRepo(e.target.value)}
+                        placeholder="https://github.com/owner/repo"
+                      />
+                    </label>
+                    <div className="field">
+                      <label htmlFor="github-parent">Save into folder</label>
+                      <div className="row">
+                        <input
+                          id="github-parent"
+                          className="mono"
+                          value={parent}
+                          onChange={(e) => setParent(e.target.value)}
+                          placeholder="Choose a folder on this computer"
+                        />
+                        <button type="button" onClick={pickParent}>
+                          <FolderOpen />
+                          Browse
+                        </button>
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={cloning}
+                          onClick={cloneRepo}
+                        >
+                          <GitFork />
+                          {cloning ? "Cloning…" : "Clone and open"}
+                        </button>
+                      </div>
+                      <small>
+                        VibeLobby runs <code>git clone</code> for you into a folder named after the
+                        repo. Private repos use your GitHub sign-in on this computer.
+                      </small>
+                    </div>
+                  </div>
+                )}
                 <small>
-                  Works with any folder. Git is optional until you push. Ideas and notes live in{" "}
-                  <code>.agent-bus.md</code> inside it.
+                  Works with any folder, or clone a GitHub repo. Git is optional until you push.
+                  Ideas and notes live in <code>.agent-bus.md</code> inside it.
                 </small>
               </div>
             </div>

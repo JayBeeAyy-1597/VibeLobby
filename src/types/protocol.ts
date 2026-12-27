@@ -12,6 +12,15 @@ const time = z.number().int().nonnegative();
 const timer = z.object({ remainingMs: time, preset: z.union([z.literal(15), z.literal(30), z.literal(60)]).optional(), startedAt: time.nullable() });
 const chaos = z.string().max(256).nullable();
 const content = z.string().max(65536);
+const challengeId = z.string().regex(/^[\w-]{1,40}$/);
+const challenge = z.object({
+  id: challengeId,
+  author: z.string().trim().min(1).max(64),
+  text: z.string().trim().min(1).max(2000),
+  createdAt: time,
+  answer: z.string().max(4000).optional(),
+  resolved: z.boolean().optional(),
+});
 const path = z.string().min(1).max(1024)
   .refine(p => !/[\\:\0]/.test(p) && p.split("/").every(x => x && x !== "." && x !== ".."));
 
@@ -25,9 +34,18 @@ export const clientMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("timer"), timer }),
   z.object({ type: z.literal("chaos"), modifier: chaos }),
   z.object({ type: z.literal("git_sync"), branch: z.string().min(1).max(256), commit: z.string().regex(/^[a-f0-9]{7,64}$/i) }),
+  z.object({ type: z.literal("challenge_add"), challenge }),
+  z.object({ type: z.literal("challenge_answer"), id: challengeId, answer: z.string().max(4000) }),
+  z.object({ type: z.literal("challenge_resolve"), id: challengeId, resolved: z.boolean() }),
 ]);
 
-const room = z.object({ players: z.array(player), bus: content, timer, chaos });
+const room = z.object({
+  players: z.array(player),
+  bus: content,
+  timer,
+  chaos,
+  challenges: z.array(challenge).max(200),
+});
 const event = clientMessage.and(z.object({ playerId: id, timestamp: time }));
 export const serverMessage = z.union([
   z.object({ type: z.literal("snapshot"), state: room, timestamp: time }),
@@ -35,6 +53,7 @@ export const serverMessage = z.union([
 ]);
 
 export type Player = z.infer<typeof player>;
+export type Challenge = z.infer<typeof challenge>;
 export type TimerState = z.infer<typeof timer>;
 export type RoomState = z.infer<typeof room>;
 export type SharedState = Omit<RoomState, "players">;
@@ -44,7 +63,7 @@ export type ServerMessage = z.infer<typeof serverMessage>;
 export type FileLock = { playerId: string; path: string; expiresAt: number };
 
 export function emptyRoom(): RoomState {
-  return { players: [], bus: "", timer: { remainingMs: 0, startedAt: null }, chaos: null };
+  return { players: [], bus: "", timer: { remainingMs: 0, startedAt: null }, chaos: null, challenges: [] };
 }
 
 export function applyEvent(state: RoomState, msg: RoomEvent): RoomState {
@@ -56,6 +75,18 @@ export function applyEvent(state: RoomState, msg: RoomEvent): RoomState {
     case "bus_update": return { ...state, bus: msg.content };
     case "timer": return { ...state, timer: msg.timer };
     case "chaos": return { ...state, chaos: msg.modifier };
+    case "challenge_add": return {
+      ...state,
+      challenges: [...state.challenges.filter(c => c.id !== msg.challenge.id), msg.challenge].slice(-200),
+    };
+    case "challenge_answer": return {
+      ...state,
+      challenges: state.challenges.map(c => c.id === msg.id ? { ...c, answer: msg.answer } : c),
+    };
+    case "challenge_resolve": return {
+      ...state,
+      challenges: state.challenges.map(c => c.id === msg.id ? { ...c, resolved: msg.resolved } : c),
+    };
     default: return state;
   }
 }

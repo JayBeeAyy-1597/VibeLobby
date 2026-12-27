@@ -53,6 +53,7 @@ pub fn run() {
             git::exclude_bus,
             git::git_status_summary,
             git::git_commit_push,
+            git::github_clone,
             watcher::start_watching,
             watcher::stop_watching
         ])
