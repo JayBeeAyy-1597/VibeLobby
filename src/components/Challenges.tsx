@@ -1,9 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, MessageCircleQuestion, Send, Swords, Undo2 } from "lucide-react";
+import { Brain, CheckCircle2, MessageCircleQuestion, Send, Swords, Undo2 } from "lucide-react";
 import type { Challenge } from "../types/protocol";
 
 function stamp(ms: number) {
   return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+/** Grow the answer box with its text, so long agent replies read well. */
+function answerRows(text: string) {
+  const lines = text.split("\n");
+  const wrapped = lines.reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 92)), 0);
+  return Math.min(10, Math.max(2, wrapped));
 }
 
 function ChallengeCard({
@@ -13,6 +20,9 @@ function ChallengeCard({
   onAskAgent,
   onAnswer,
   onResolve,
+  answering,
+  agentLabel,
+  onSaveToBrain,
 }: {
   item: Challenge;
   mine: boolean;
@@ -20,6 +30,9 @@ function ChallengeCard({
   onAskAgent: (item: Challenge) => void;
   onAnswer: (id: string, answer: string) => void;
   onResolve: (id: string, resolved: boolean) => void;
+  answering: boolean;
+  agentLabel: string;
+  onSaveToBrain?: (item: Challenge) => void;
 }) {
   const [answer, setAnswer] = useState(item.answer ?? "");
   useEffect(() => {
@@ -52,9 +65,16 @@ function ChallengeCard({
         )}
       </header>
       <p className="challenge-text">{item.text}</p>
+      {answering && (
+        <div className="challenge-answering" role="status">
+          <i className="pulse-dot" />
+          {agentLabel} is writing an answer… It posts here when the turn finishes.
+        </div>
+      )}
       <form className="challenge-answer" onSubmit={submit}>
-        <input
+        <textarea
           aria-label={`Answer to ${item.author}`}
+          rows={answerRows(answer)}
           maxLength={4000}
           disabled={!online || item.resolved}
           placeholder={
@@ -82,12 +102,27 @@ function ChallengeCard({
           <button
             type="button"
             className="ask-agent"
-            disabled={!online}
-            title="Send this challenge to your AI agent. It answers in Agent Chat and can change the code."
+            disabled={!online || answering}
+            title={
+              answering
+                ? `${agentLabel} is answering this challenge.`
+                : "Send this challenge to your AI agent. Its reply posts here as the answer when the turn finishes."
+            }
             onClick={() => onAskAgent(item)}
           >
             <Swords />
-            Ask my agent
+            {answering ? "Agent answering…" : "Ask my agent"}
+          </button>
+        )}
+        {item.answer?.trim() && onSaveToBrain && (
+          <button
+            type="button"
+            className="save-brain"
+            title="Add this question and answer to the Co-op Brain (.agent-bus.md) so every agent keeps the decision."
+            onClick={() => onSaveToBrain(item)}
+          >
+            <Brain />
+            Save to Co-op Brain
           </button>
         )}
         <button
@@ -124,6 +159,9 @@ export default function Challenges({
   onAnswer,
   onResolve,
   onAskAgent,
+  answeringId = null,
+  agentLabel = "Your agent",
+  onSaveToBrain,
 }: {
   challenges: Challenge[];
   name: string;
@@ -132,6 +170,9 @@ export default function Challenges({
   onAnswer: (id: string, answer: string) => void;
   onResolve: (id: string, resolved: boolean) => void;
   onAskAgent: (item: Challenge) => void;
+  answeringId?: string | null;
+  agentLabel?: string;
+  onSaveToBrain?: (item: Challenge) => void;
 }) {
   const [text, setText] = useState("");
   const sorted = [...challenges].sort(
@@ -194,6 +235,9 @@ export default function Challenges({
               onAskAgent={onAskAgent}
               onAnswer={onAnswer}
               onResolve={onResolve}
+              answering={answeringId === item.id}
+              agentLabel={agentLabel}
+              onSaveToBrain={onSaveToBrain}
             />
           ))
         )}

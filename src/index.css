@@ -2540,14 +2540,20 @@ html[data-platform="mac"] ::-webkit-scrollbar-thumb:hover {
 }
 .challenge-answer {
   display: flex;
+  align-items: flex-end;
   gap: 6px;
 }
-.challenge-answer input {
+.challenge-answer textarea {
   flex: 1;
   min-width: 0;
+  min-height: 38px;
+  resize: vertical;
+  line-height: 1.45;
+  font-size: 13px;
 }
 .challenge-answer button {
   padding-inline: 10px;
+  flex: none;
 }
 .challenge footer {
   display: flex;
@@ -2581,4 +2587,49 @@ html[data-platform="mac"] ::-webkit-scrollbar-thumb:hover {
 html[data-platform="mac"] .challenge,
 html[data-platform="mac"] .github-open {
   border-radius: 16px;
+}
+
+/* Challenge answer states: agent writing, save-to-brain */
+.challenge-answering {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--accent-bright);
+  background: #10b98114;
+  border: 1px solid #10b98130;
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+.challenge-answering .pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.challenge footer {
+  flex-wrap: wrap;
+}
+.challenge footer .save-brain {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  border-color: var(--line2);
+  font-size: 12px;
+  padding: 5px 9px;
+}
+.challenge footer .save-brain:hover:not(:disabled) {
+  color: var(--accent-bright);
+  border-color: #10b98155;
+  background: #10b98114;
+}
+.challenge footer .save-brain svg {
+  width: 13px;
+  height: 13px;
+}
+html[data-platform="mac"] .challenge-answering {
+  border-radius: 12px;
 }

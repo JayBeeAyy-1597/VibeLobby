@@ -11,8 +11,8 @@
 
 ## Download VibeLobby
 
-[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.3.0/VibeLobby_0.3.0_universal.dmg)
-[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-EXE-0078d4?style=for-the-badge&logo=windows)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.3.0/VibeLobby_0.3.0_x64-setup.exe)
+[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.4.0/VibeLobby_0.4.0_universal.dmg)
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-EXE-0078d4?style=for-the-badge&logo=windows)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.4.0/VibeLobby_0.4.0_x64-setup.exe)
 
 - **Mac (Apple Silicon and Intel):** open the DMG and drag VibeLobby into Applications. The preview is not notarized, so on first launch use right-click → Open.
 - **Windows (x64):** run the installer and follow the setup prompts.
@@ -59,7 +59,8 @@ VibeLobby is the shared live state your agents actually read and act on. Each pe
 | --- | --- |
 | Solo-first workspace | Opens straight into Agent Chat in your project. No lobby gate. |
 | Open from GitHub | Paste a repo address, click Clone and open. Your project is ready in one step. |
-| Challenges | Your friend challenges the code or the idea. You send it to your agent with one click. My agent answers, and can edit the code. |
+| Challenges | Your friend challenges the code or the idea. Send it to your agent with one click. When its turn finishes, the reply posts to the challenge as the answer automatically. Either of you can edit it or resolve it. |
+| Challenge decisions in the Brain | One click on an answered challenge saves the question and answer to the Co-op Brain (`.agent-bus.md`), so every agent keeps the decision. |
 | Agent Presence | See who is in the room, which CLI they use, and what they are doing. |
 | Co-op Brain | Ideas, decisions and handoffs in `.agent-bus.md` inside your repo. Every agent reads it. Live-synced in a room, in git otherwise. |
 | Local voice dictation | Press the mic and talk. A local Whisper model turns speech into text on your computer. Free, offline after one download. |
@@ -98,9 +99,24 @@ Your friend can push back on the code and the ideas from inside the lobby.
 2. **Post a challenge.** Example: *Why would I use this instead of Slack?* or *This merge logic looks wrong.*
 3. On a teammate's challenge, click **Ask my agent**. The challenge goes to Agent Chat as a ready prompt. Press Enter.
 4. Your agent answers: what is true, what it disagrees with, and what it would change. It can edit the code or the Co-op Brain in the same turn.
-5. Write the answer in the challenge card and click **Resolve**. Everyone sees the answer and the room timeline.
+5. **The reply posts itself.** When the turn finishes, the agent's final text lands in the challenge answer box, and your friend sees it. The card shows *“Claude Code is writing an answer…”* while the agent works. If the relay dropped, the reply posts when the room reconnects.
+6. Either of you can edit the answer in the box. Click **Resolve** when the question is settled. The room timeline logs the challenge, the answer and the resolution.
+7. Click **Save to Co-op Brain** on an answered challenge to add the decision to `.agent-bus.md`. Every agent reads it, and it travels with the repo to GitHub or Drive.
 
-Challenges stay in the room, so people who join later see open and answered challenges too.
+Challenges stay in the room, so people who join later see open and answered challenges too. The answer box has a 4,000-character limit; long replies are cut with a marker that points to Agent Chat. Full-screen terminal agents (Freebuff) cannot signal the end of a turn, so for those you paste the answer in the card yourself.
+
+## The co-op layer for AI coding agents
+
+Coding agent CLIs are built for one person at one keyboard. They are strong alone. They have no shared live room where two people and their agents see the same state.
+
+VibeLobby adds that layer without replacing any CLI:
+
+- Each person runs the real CLI on their own computer, with their own login, skills, MCPs and files.
+- A small relay shares presence, challenges, answers, the Co-op Brain, the timer and file locks in milliseconds.
+- Any CLI that runs in a terminal works today, Freebuff included.
+- Free and MIT licensed. No accounts, no API keys, no per-seat fee.
+
+We are looking for a launch partner: an agent company that wants co-op as a first-class feature. Read [docs/PITCH.md](docs/PITCH.md) for the short pitch, the live demo script and what a Freebuff integration could look like.
 
 ## Local voice dictation
 
@@ -172,7 +188,7 @@ Keep secrets out of the brain. Review notes before sharing them with agents.
 | Check | Result |
 | --- | --- |
 | Frontend build and TypeScript | `npm run build` passes. |
-| Node tests | Agent view, profiles, brain, voice helpers, relay and hook tests pass. |
+| Node tests | Agent view, profiles, brain, challenge reply and brain helpers, voice helpers, relay and hook tests pass. |
 | Rust tests | Workspace, file watching, Git with a local remote, PTY and instance helpers pass. |
 | Installers | Windows NSIS installer built on Windows. macOS universal DMG and Windows installer built by GitHub Actions on a `v*` tag. |
 

@@ -4,6 +4,7 @@ import type { PresetId } from "../lib/profiles";
 import { agentInfo } from "../lib/agents";
 import { useDictation } from "../hooks/useDictation";
 import { joinTranscript } from "../lib/voice";
+import { replyText } from "../lib/challenges";
 import { MicButton, VoiceMenu } from "./VoiceButton";
 import {
   activitySummary,
@@ -23,6 +24,8 @@ type Turn = {
   endedAt: number | null;
   baseline: string[];
   lines: string[];
+  /** Set when this turn answers a room challenge; the reply posts when it ends. */
+  challengeId?: string;
 };
 
 const suggestions = [
@@ -175,6 +178,8 @@ export default function AgentChat({
   onInvite,
   prefill,
   onPrefillUsed,
+  onTurnStart,
+  onTurnEnd,
 }: {
   agentKey: PresetId;
   agentLabel: string;
@@ -188,8 +193,10 @@ export default function AgentChat({
   notice: (message: string) => void;
   solo?: boolean;
   onInvite?: () => void;
-  prefill?: { id: string; text: string } | null;
+  prefill?: { id: string; text: string; challengeId?: string } | null;
   onPrefillUsed?: () => void;
+  onTurnStart?: (challengeId: string) => void;
+  onTurnEnd?: (turn: { challengeId: string; reply: string }) => void;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
@@ -200,6 +207,8 @@ export default function AgentChat({
   const linesRef = useRef(lines);
   linesRef.current = lines;
   const nextId = useRef(1);
+  const pendingChallenge = useRef<string | null>(null);
+  const reported = useRef(new Set<number>());
   const active = turns.length > 0 && turns[turns.length - 1].endedAt === null;
   const dictation = useDictation({
     onText: (text) => {
@@ -212,9 +221,19 @@ export default function AgentChat({
   useEffect(() => {
     if (!prefill) return;
     setDraft(prefill.text);
+    pendingChallenge.current = prefill.challengeId ?? null;
     area.current?.focus();
     onPrefillUsed?.();
   }, [prefill, onPrefillUsed]);
+
+  // A finished turn that answers a challenge reports its hidden reply once.
+  useEffect(() => {
+    for (const turn of turns) {
+      if (!turn.challengeId || turn.endedAt === null || reported.current.has(turn.id)) continue;
+      reported.current.add(turn.id);
+      onTurnEnd?.({ challengeId: turn.challengeId, reply: replyText(turn.lines, turn.prompt) });
+    }
+  }, [turns, onTurnEnd]);
 
   useEffect(() => {
     if (!active) return;
@@ -254,18 +273,23 @@ export default function AgentChat({
       return;
     }
     follow.current = true;
+    const challengeId = pendingChallenge.current ?? undefined;
+    pendingChallenge.current = null;
+    const id = nextId.current++;
     setTurns((prev) => [
       ...prev,
       {
-        id: nextId.current++,
+        id,
         prompt: text,
         startedAt: Date.now(),
         endedAt: null,
         baseline: linesRef.current,
         lines: [],
+        challengeId,
       },
     ]);
     setDraft("");
+    if (challengeId) onTurnStart?.(challengeId);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {

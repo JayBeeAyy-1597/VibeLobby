@@ -16,9 +16,10 @@ import {
 } from "lucide-react";
 import { useRoomSocket } from "../hooks/useRoomSocket";
 import { useAgentScreen } from "../hooks/useAgentScreen";
-import { onFileTouched, startWatching, stopWatching } from "../lib/tauriApi";
+import { onFileTouched, readBus, startWatching, stopWatching } from "../lib/tauriApi";
 import { agentCommand, agentInfo, icons } from "../lib/agents";
 import { tuiInputReady } from "../lib/agentView";
+import { appendDecision } from "../lib/challenges";
 import {
   buildLaunchLine,
   cloneProfile,
@@ -36,7 +37,7 @@ import {
 import type { Challenge, ServerMessage } from "../types/protocol";
 import type { Session } from "./LobbyScreen";
 import FileTree from "./FileTree";
-import AgentBusPanel from "./AgentBusPanel";
+import AgentBusPanel, { writeBrainQueue } from "./AgentBusPanel";
 import AgentChat from "./AgentChat";
 import Challenges from "./Challenges";
 import AgentSwitcher, { type SwitchChoice } from "./AgentSwitcher";
@@ -92,7 +93,15 @@ export default function Cockpit({
   const [watchError, fail] = useState("");
   const [unread, setUnread] = useState(0);
   const [challengeUnread, setChallengeUnread] = useState(0);
-  const [agentPrompt, setAgentPrompt] = useState<{ id: string; text: string } | null>(null);
+  const [agentPrompt, setAgentPrompt] = useState<{
+    id: string;
+    text: string;
+    challengeId?: string;
+  } | null>(null);
+  const [answering, setAnswering] = useState<{ challengeId: string } | null>(null);
+  const [pendingReplies, setPendingReplies] = useState<
+    { challengeId: string; author: string; agent: string; answer: string }[]
+  >([]);
   const [shellReady, setReady] = useState(false);
   const [queued, setQueued] = useState<string | null>(null);
   const log = useRef<Line[]>([]);
@@ -171,6 +180,8 @@ export default function Cockpit({
         break;
       case "challenge_answer":
         add("answered a challenge", event.answer);
+        if (event.playerId !== id && event.answer && tabRef.current !== "challenges")
+          setChallengeUnread((n) => n + 1);
         break;
       case "challenge_resolve":
         add(event.resolved ? "resolved a challenge" : "reopened a challenge");
@@ -359,6 +370,7 @@ export default function Cockpit({
     launched.current = false;
     focused.current = false;
     setQueued(null);
+    setAnswering(null);
     screen.reset();
     setReady(false);
   }
@@ -457,16 +469,98 @@ export default function Cockpit({
   }
 
   function askAgent(item: Challenge) {
-    const prompt = `[Challenge from ${item.author}]: "${item.text}"\n\nAnswer this challenge for my teammate. Say what is true, what you disagree with, and what you would change. If the code or the Co-op Brain should change, make the edit.`;
+    // One line on purpose: it survives every CLI's terminal input handling.
+    const prompt = `[Challenge from ${item.author}]: "${item.text}" — Answer this challenge for my teammate. Your final reply is posted to the challenge as the answer they see when your turn finishes, so make the final message the answer itself: short, clear and human. Say what is true, what you disagree with, and what you would change. If the code or the Co-op Brain should change, make the edit.`;
     setTab("chat");
     if (tui) {
       sendPrompt(prompt);
-      notice(`Challenge sent to ${label}.`);
+      notice(`Challenge sent to ${label}. Paste the answer in Challenges when it finishes.`);
       return;
     }
-    setAgentPrompt({ id: crypto.randomUUID(), text: prompt });
-    notice(`Challenge ready in Agent Chat. Press Enter to send it to ${label}.`);
+    setAgentPrompt({ id: crypto.randomUUID(), challengeId: item.id, text: prompt });
+    notice(
+      `Challenge ready in Agent Chat. Press Enter — ${label}'s reply posts to the challenge when it finishes.`,
+    );
   }
+
+  function agentTurnEnded({ challengeId, reply }: { challengeId: string; reply: string }) {
+    setAnswering(null);
+    const item = state.challenges.find((c) => c.id === challengeId);
+    if (!item) return;
+    if (item.resolved) {
+      notice(`${label} finished, but ${item.author}'s challenge is already resolved.`);
+      return;
+    }
+    if (!reply.trim()) {
+      notice(
+        `${label} finished with no text reply. Check Agent Chat, then answer ${item.author}'s challenge.`,
+      );
+      return;
+    }
+    if (code && online && socket.answerChallenge(challengeId, reply)) {
+      notice(
+        `Posted ${label}'s reply to ${item.author}'s challenge. Either of you can edit or resolve it.`,
+      );
+      return;
+    }
+    setPendingReplies((prev) => [
+      ...prev,
+      { challengeId, author: item.author, agent: label, answer: reply },
+    ]);
+    notice("Agent reply saved. It posts to the challenge when the room reconnects.");
+  }
+
+  async function saveChallengeToBrain(item: Challenge) {
+    if (!appendDecision("", item)) return;
+    if (code && online) {
+      const next = appendDecision(state.bus, item);
+      if (next === state.bus) {
+        notice("That challenge answer is already in the Co-op Brain.");
+        return;
+      }
+      if (!socket.updateBus(next)) {
+        notice("Could not update the Co-op Brain. Check the room connection.");
+        return;
+      }
+      try {
+        await writeBrainQueue(root, next);
+      } catch {
+        /* The room still shares the brain; the panel can retry the disk write. */
+      }
+      notice("Saved the challenge answer to the Co-op Brain.");
+      return;
+    }
+    try {
+      const current = await readBus(root);
+      const next = appendDecision(current, item);
+      if (next === current) {
+        notice("That challenge answer is already in the Co-op Brain.");
+        return;
+      }
+      await writeBrainQueue(root, next);
+      busRefresh((n) => n + 1);
+      notice("Saved the challenge answer to the Co-op Brain.");
+    } catch (e) {
+      notice("Could not save to the Co-op Brain. " + String(e));
+    }
+  }
+
+  // Replies finished while the relay was down post by themselves on reconnect.
+  useEffect(() => {
+    if (!online || pendingReplies.length === 0) return;
+    const [item, ...rest] = pendingReplies;
+    const current = state.challenges.find((c) => c.id === item.challengeId);
+    if (!current || current.resolved) {
+      setPendingReplies(rest);
+      return;
+    }
+    if (socket.answerChallenge(item.challengeId, item.answer)) {
+      setPendingReplies(rest);
+      notice(
+        `Posted ${item.agent}'s reply to ${item.author}'s challenge. Either of you can edit or resolve it.`,
+      );
+    }
+  }, [online, pendingReplies, state.challenges, socket]);
 
   const conflictSeconds = conflict
     ? Math.max(0, Math.ceil((conflict.until - clock) / 1000))
@@ -767,6 +861,8 @@ export default function Cockpit({
                   onInvite={() => setInvite(true)}
                   prefill={agentPrompt}
                   onPrefillUsed={() => setAgentPrompt(null)}
+                  onTurnStart={(challengeId) => setAnswering({ challengeId })}
+                  onTurnEnd={agentTurnEnded}
                 />
               )}
             </div>
@@ -795,6 +891,9 @@ export default function Cockpit({
                     notice("Could not update the challenge. Check the relay.");
                 }}
                 onAskAgent={askAgent}
+                answeringId={answering?.challengeId ?? null}
+                agentLabel={label}
+                onSaveToBrain={saveChallengeToBrain}
               />
             )}
             {tab === "preview" && (

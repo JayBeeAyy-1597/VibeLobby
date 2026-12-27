@@ -19,7 +19,7 @@ const resultGlyph = /^[⎿└╰]/;
 const errorGlyph = /^[✗✕✖]/;
 const spinnerGlyph = /^[✻✶✳∗·⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]\s*\S/;
 const chromePattern =
-  /(esc|ctrl\+c)\s+(to\s+)?(interrupt|cancel|exit)|shift\+tab to cycle|\? for shortcuts|accept edits on|plan mode on|bypass permissions|^[>❯›]\s*$|^PS [A-Za-z]:\\[^>]*>\s*$|^[╭╮╰╯│─┌┐└┘├┤┬┴┼═║╔╗╚╝\s]+$|^Welcome to (Claude|Codex|OpenCode|Ollama)|^OpenAI Codex|^\s*Tips for getting started|^\s*\/help for help|^\s*cwd:/i;
+  /(esc|ctrl\+c)\s+(to\s+)?(interrupt|cancel|exit)|shift\+tab to cycle|\? for shortcuts|accept edits on|plan mode on|bypass permissions|^[>❯›]\s*$|^PS [A-Za-z]:\\[^>]*>|^Windows PowerShell\b|^Copyright \(C\) Microsoft Corporation|^Install the latest PowerShell|^[╭╮╰╯│─┌┐└┘├┤┬┴┼═║╔╗╚╝\s]+$|^Welcome to (Claude|Codex|OpenCode|Ollama)|^OpenAI Codex|^\s*Tips for getting started|^\s*\/help for help|^\s*cwd:/i;
 
 function trimBlank(lines: string[]) {
   let start = 0;

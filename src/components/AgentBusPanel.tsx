@@ -6,6 +6,13 @@ import { appendIdea, ideaCounts } from "../lib/brain";
 // Serialize disk writes even across a fast leave and rejoin.
 let pending = Promise.resolve();
 
+/** Write the brain through the same queue the panel uses (e.g. a saved challenge). */
+export function writeBrainQueue(root: string, text: string) {
+  const run = pending.then(() => writeBus(root, text));
+  pending = run.catch(() => {});
+  return run;
+}
+
 /**
  * Co-op Brain: shared ideas, notes and handoffs in `.agent-bus.md` inside the
  * repo. Works alone (saved locally, kept in git) and syncs live in a room.
