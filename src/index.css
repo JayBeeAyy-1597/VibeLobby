@@ -1834,3 +1834,578 @@ dialog::backdrop {
   border-top: 1px solid var(--line);
   color: var(--accent-bright);
 }
+
+/* ================= v0.2 · solo-first, Co-op Brain, local voice, polish ================= */
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: rgb(16 185 129 / 32%);
+  color: #fff;
+}
+button.primary {
+  background: linear-gradient(180deg, #34d399, #10b981);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    0 6px 18px -10px rgb(16 185 129 / 60%);
+}
+button.primary:enabled:hover {
+  background: linear-gradient(180deg, #3fdfaa, #15c48d);
+}
+.agent-card {
+  border-radius: 12px;
+}
+.agent-grid {
+  grid-template-columns: repeat(auto-fit, minmax(196px, 1fr));
+}
+.step {
+  padding-block: 16px 18px;
+}
+
+/* Onboarding */
+.start-points {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  padding: 0;
+}
+.start-points li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.start-points svg {
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+.start-note {
+  text-align: center;
+  margin-top: 2px;
+}
+.start-note b {
+  color: var(--text);
+  font-weight: 600;
+}
+.lobby-foot {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Header: project chip + invite */
+.project-chip {
+  min-height: 30px;
+  background: #151519;
+  color: var(--muted);
+  font-size: 12px;
+  gap: 6px;
+  max-width: 220px;
+}
+.project-chip svg {
+  color: var(--accent);
+}
+.project-chip span {
+  color: var(--text);
+}
+.code-pill code {
+  font-weight: 600;
+}
+.invite-cta {
+  min-height: 32px;
+}
+.invite-btn {
+  min-height: 32px;
+  color: #6ee7b7;
+  border-color: #10b98159;
+  background: #10b98112;
+}
+.invite-btn:hover:enabled {
+  background: #10b9811f;
+}
+.chip.invite-chip {
+  border-color: #10b98166;
+  color: #6ee7b7;
+  background: #10b98112;
+}
+.chip.invite-chip:hover:enabled {
+  background: #10b9811f;
+  color: #a7f3d0;
+}
+
+/* Co-op Brain */
+.bus {
+  border-top: 1px solid var(--line);
+}
+.bus .bar > svg {
+  color: var(--accent);
+}
+.bus .bar > span {
+  color: var(--bright);
+  font-weight: 600;
+}
+.brain-state {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--dim);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.brain-state.on {
+  color: #6ee7b7;
+}
+.brain-state .dot {
+  width: 6px;
+  height: 6px;
+}
+.bus-help code {
+  color: #d4d4d8;
+}
+.brain-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 4px 12px;
+}
+.brain-add > svg {
+  width: 13px;
+  height: 13px;
+  color: var(--amber);
+  flex: none;
+}
+.brain-add input {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 8px;
+  background: #0a0b0e;
+}
+.brain-add button {
+  min-height: 30px;
+  width: 30px;
+  padding: 0;
+  color: var(--accent-bright);
+}
+.brain-conflict {
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.brain-conflict p {
+  color: #fde68a;
+}
+
+/* Invite modal */
+.invite-modal {
+  width: min(560px, 100%);
+}
+.invite-modal .seg {
+  width: 100%;
+}
+.invite-modal .seg button {
+  flex: 1;
+}
+.invite-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.invite-go {
+  min-height: 40px;
+  font-size: 14px;
+}
+.invite-live {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #10b98145;
+  background: #10b9810d;
+  border-radius: 12px;
+}
+.invite-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+.invite-code {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--bright);
+  background: #08090b;
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  border-radius: 10px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.invite-live small b {
+  color: var(--text);
+  font-weight: 600;
+}
+.invite-live-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.invite-modal .advanced {
+  margin-top: 2px;
+}
+
+/* Local voice dictation */
+.mic {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  background: #1a1c22;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  flex: none;
+}
+.mic:hover:enabled {
+  color: var(--bright);
+  background: #23262e;
+}
+.mic.rec {
+  color: #fff;
+  background: #dc2626;
+  border-color: #f87171;
+  animation: mic-pulse 1.3s ease-in-out infinite;
+}
+.mic.rec:hover:enabled {
+  background: #ef4444;
+}
+.mic.busy {
+  color: var(--accent-bright);
+}
+.mic svg {
+  width: 16px;
+  height: 16px;
+}
+@keyframes mic-pulse {
+  50% {
+    box-shadow: 0 0 0 5px rgb(239 68 68 / 22%);
+  }
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.voice-note {
+  font-size: 11.5px;
+  color: #fbbf24;
+  margin-right: 4px;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-note.error {
+  color: #fca5a5;
+}
+.voice-menu {
+  position: relative;
+}
+.voice-chip {
+  gap: 5px;
+}
+.voice-chip svg {
+  width: 13px;
+  height: 13px;
+}
+.voice-chip > svg:last-child {
+  width: 11px;
+  height: 11px;
+}
+.voice-pop {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 330px;
+  background: #15171c;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  box-shadow: 0 22px 50px rgb(0 0 0 / 55%);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.voice-pop header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 2px 4px;
+}
+.voice-pop header strong {
+  font-size: 13.5px;
+}
+.voice-option {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+  padding: 8px 9px;
+  min-height: 52px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  white-space: normal;
+  color: var(--text);
+}
+.voice-option:hover:enabled {
+  background: #1d2027;
+}
+.voice-option.sel {
+  background: #10b98112;
+  border-color: #10b98155;
+}
+.voice-option > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.voice-option strong {
+  font-size: 13px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.voice-option em {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--dim);
+}
+.voice-option small {
+  font-size: 11.5px;
+  margin-top: 2px;
+}
+.voice-radio {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--line2);
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-bright);
+}
+.voice-option.sel .voice-radio {
+  border-color: #10b981;
+  background: #10b9811c;
+}
+.voice-radio svg {
+  width: 10px;
+  height: 10px;
+}
+.voice-pop footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+.voice-status {
+  color: var(--dim);
+  line-height: 1.4;
+}
+
+/* ================= macOS: SF typography, glass, overlay titlebar ================= */
+
+html[data-platform="mac"] {
+  --bg: #06080a;
+  --bg2: #090b10;
+  --panel: #0c0f14;
+  --raised: #14181f;
+  --raised2: #1d222b;
+  --line: rgb(255 255 255 / 8%);
+  --line2: rgb(255 255 255 / 14%);
+  --text: #e7e9ee;
+  --bright: #f7f8fa;
+  --muted: #9aa1ad;
+  --dim: #6b7280;
+  --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  font: 13.5px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    system-ui, sans-serif;
+  letter-spacing: -0.005em;
+  background: var(--bg);
+}
+html[data-platform="mac"] body {
+  background: var(--bg);
+}
+html[data-platform="mac"] .cockpit {
+  background:
+    radial-gradient(1100px 520px at 50% -260px, rgb(16 185 129 / 8%), transparent 70%),
+    var(--bg2);
+}
+html[data-platform="mac"] .top {
+  padding-left: 86px;
+  min-height: 56px;
+  background: rgb(12 15 20 / 68%);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  border-bottom-color: rgb(255 255 255 / 6%);
+  -webkit-app-region: drag;
+}
+html[data-platform="mac"] .top button,
+html[data-platform="mac"] .top select,
+html[data-platform="mac"] .top input,
+html[data-platform="mac"] .top .switcher {
+  -webkit-app-region: no-drag;
+}
+html[data-platform="mac"] .players {
+  background: rgb(12 15 20 / 50%);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom-color: rgb(255 255 255 / 6%);
+}
+html[data-platform="mac"] aside:not([hidden]) {
+  background: rgb(11 13 18 / 74%);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  backdrop-filter: blur(22px) saturate(1.3);
+  border-right-color: rgb(255 255 255 / 6%);
+}
+html[data-platform="mac"] .bar,
+html[data-platform="mac"] .composer-wrap,
+html[data-platform="mac"] .banner {
+  background: rgb(12 15 20 / 66%);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+  border-color: rgb(255 255 255 / 6%);
+}
+html[data-platform="mac"] .lobby {
+  background:
+    radial-gradient(900px 420px at 50% -140px, rgb(16 185 129 / 11%), transparent 70%),
+    radial-gradient(700px 380px at 88% 112%, rgb(245 158 11 / 6%), transparent 70%),
+    var(--bg);
+}
+html[data-platform="mac"] button,
+html[data-platform="mac"] select,
+html[data-platform="mac"] input,
+html[data-platform="mac"] textarea {
+  border-radius: 8px;
+}
+html[data-platform="mac"] .lobby-card {
+  border-radius: 20px;
+  background: rgb(12 15 20 / 78%);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    0 30px 80px -30px rgb(0 0 0 / 80%),
+    inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+html[data-platform="mac"] .agent-card {
+  border-radius: 14px;
+  min-height: 64px;
+}
+html[data-platform="mac"] .agent-ico {
+  border-radius: 11px;
+}
+html[data-platform="mac"] .composer {
+  border-radius: 20px;
+  background: rgb(5 7 9 / 82%);
+  box-shadow: 0 12px 34px -24px #000;
+  padding: 7px 7px 7px 13px;
+}
+html[data-platform="mac"] .mic,
+html[data-platform="mac"] .composer .send {
+  border-radius: 12px;
+}
+html[data-platform="mac"] .msg {
+  border-radius: 16px;
+}
+html[data-platform="mac"] .msg.user {
+  background: linear-gradient(180deg, rgb(16 185 129 / 24%), rgb(16 185 129 / 12%));
+}
+html[data-platform="mac"] .switcher-btn {
+  border-radius: 12px;
+  background: rgb(20 24 31 / 82%);
+}
+html[data-platform="mac"] .project-chip,
+html[data-platform="mac"] .code-pill {
+  background: rgb(20 24 31 / 78%);
+  border-radius: 999px;
+  padding-inline: 11px;
+}
+html[data-platform="mac"] .invite-cta,
+html[data-platform="mac"] .invite-btn,
+html[data-platform="mac"] button.primary {
+  border-radius: 999px;
+  padding-inline: 14px;
+}
+html[data-platform="mac"] .menu,
+html[data-platform="mac"] .voice-pop,
+html[data-platform="mac"] .modal {
+  background: rgb(21 23 28 / 92%);
+  -webkit-backdrop-filter: blur(28px) saturate(1.4);
+  backdrop-filter: blur(28px) saturate(1.4);
+  border-radius: 18px;
+  box-shadow:
+    0 32px 80px -24px rgb(0 0 0 / 85%),
+    inset 0 1px 0 rgb(255 255 255 / 7%);
+}
+html[data-platform="mac"] .modal-backdrop {
+  background: rgb(0 0 0 / 55%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+html[data-platform="mac"] .tab-sub,
+html[data-platform="mac"] .lobby-foot {
+  letter-spacing: 0;
+}
+html[data-platform="mac"] .chat-hero h2 {
+  font-size: 22px;
+  letter-spacing: -0.45px;
+}
+html[data-platform="mac"] .chat-hero p {
+  font-size: 14px;
+}
+html[data-platform="mac"] .lobby-head .brand {
+  font-size: 21px;
+}
+html[data-platform="mac"] .brand {
+  letter-spacing: -0.45px;
+}
+html[data-platform="mac"] .relay-dot.online {
+  box-shadow: 0 0 0 3px rgb(16 185 129 / 18%), 0 0 12px rgb(16 185 129 / 55%);
+}
+html[data-platform="mac"] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+html[data-platform="mac"] ::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 14%);
+  border: 0;
+}
+html[data-platform="mac"] ::-webkit-scrollbar-thumb:hover {
+  background: rgb(255 255 255 / 24%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic.rec,
+  .spin {
+    animation: none;
+  }
+}

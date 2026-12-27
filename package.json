@@ -1,7 +1,7 @@
 {
   "name": "vibelobby",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "node": ">=22.18.0"
@@ -11,6 +11,8 @@
   ],
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/copy-ort.mjs",
+    "prebuild": "node scripts/copy-ort.mjs",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "relay": "node relay/local-server.mjs",
@@ -18,6 +20,7 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",

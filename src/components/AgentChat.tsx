@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { ArrowUp, Check, ListPlus, SquareTerminal } from "lucide-react";
 import type { PresetId } from "../lib/profiles";
 import { agentInfo } from "../lib/agents";
+import { useDictation } from "../hooks/useDictation";
+import { joinTranscript } from "../lib/voice";
+import { MicButton, VoiceMenu } from "./VoiceButton";
 import {
   activitySummary,
   countTools,
@@ -29,7 +32,7 @@ const suggestions = [
 ];
 
 const CONTEXT_NOTE =
-  "[VibeLobby context: read .agent-bus.md for shared handoff notes and avoid files currently marked as edited by teammates.]";
+  "[VibeLobby context: read .agent-bus.md for the Co-op Brain (shared ideas, decisions and handoff notes) and avoid files currently marked as edited by teammates.]";
 
 function cleanDelta(raw: string[], prompt: string, command: string) {
   const rows = visibleRows(raw);
@@ -168,6 +171,8 @@ export default function AgentChat({
   onSend,
   onOpenTerminal,
   notice,
+  solo = true,
+  onInvite,
 }: {
   agentKey: PresetId;
   agentLabel: string;
@@ -179,6 +184,8 @@ export default function AgentChat({
   onSend: (prompt: string) => boolean;
   onOpenTerminal: () => void;
   notice: (message: string) => void;
+  solo?: boolean;
+  onInvite?: () => void;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
@@ -190,6 +197,12 @@ export default function AgentChat({
   linesRef.current = lines;
   const nextId = useRef(1);
   const active = turns.length > 0 && turns[turns.length - 1].endedAt === null;
+  const dictation = useDictation({
+    onText: (text) => {
+      setDraft((value) => joinTranscript(value, text));
+      area.current?.focus();
+    },
+  });
 
   useEffect(() => {
     if (!active) return;
@@ -290,12 +303,23 @@ export default function AgentChat({
                 in this folder.
               </li>
               <li>
-                <b>Your friend has their own agent.</b> Coordinate in the Room Chat tab or
-                the shared <code>.agent-bus.md</code> notes.
+                <b>Talk instead of typing.</b> Press the mic in the composer. A local AI
+                voice model turns your speech into text on this computer — free, no account.
               </li>
               <li>
-                <b>Need the shell?</b> Open Raw Terminal anytime — it is the same live
-                session.
+                <b>{solo ? "Invite a friend when you want." : "Your friend has their own agent."}</b>{" "}
+                {solo ? (
+                  <>
+                    Click <b>Invite a friend</b> in the top bar. Your agent keeps running in
+                    the same session.
+                  </>
+                ) : (
+                  <>Coordinate in the Room Chat tab or the shared Co-op Brain.</>
+                )}
+              </li>
+              <li>
+                <b>Ideas live in the Co-op Brain.</b> The side panel saves every idea and
+                decision to <code>.agent-bus.md</code> in your repo, and every agent reads it.
               </li>
             </ul>
             <div className="chips">
@@ -313,6 +337,11 @@ export default function AgentChat({
                   {s}
                 </button>
               ))}
+              {solo && onInvite && (
+                <button type="button" className="chip invite-chip" onClick={onInvite}>
+                  Invite a friend to this session
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -352,6 +381,7 @@ export default function AgentChat({
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={onKeyDown}
           />
+          <MicButton dictation={dictation} />
           <button
             className="send"
             type="submit"
@@ -364,10 +394,19 @@ export default function AgentChat({
         </div>
         <div className="composer-foot">
           <span className="hint">Enter to send · Shift+Enter new line</span>
+          {(dictation.error || dictation.note) && (
+            <span
+              className={"voice-note" + (dictation.error ? " error" : "")}
+              role={dictation.error ? "alert" : "status"}
+            >
+              {dictation.error || dictation.note}
+            </span>
+          )}
+          <VoiceMenu dictation={dictation} />
           <button
             type="button"
             className="ctx-btn"
-            title="Inject Context — adds the shared room notes and a reminder about teammates' files to your prompt before you send it."
+            title="Inject Context — adds the Co-op Brain notes and a reminder about teammates' files to your prompt before you send it."
             onClick={injectContext}
           >
             <ListPlus />

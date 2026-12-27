@@ -2,18 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import {
   Copy,
   Dice5,
+  FolderGit2,
   LogOut,
   MessageSquare,
   Monitor,
   PanelLeft,
   SquareTerminal,
   TriangleAlert,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
 import { useRoomSocket } from "../hooks/useRoomSocket";
 import { useAgentScreen } from "../hooks/useAgentScreen";
-import { excludeBus, onFileTouched, startWatching, stopWatching } from "../lib/tauriApi";
+import { onFileTouched, startWatching, stopWatching } from "../lib/tauriApi";
 import { agentCommand, agentInfo, icons } from "../lib/agents";
 import { tuiInputReady } from "../lib/agentView";
 import {
@@ -36,6 +38,7 @@ import FileTree from "./FileTree";
 import AgentBusPanel from "./AgentBusPanel";
 import AgentChat from "./AgentChat";
 import AgentSwitcher, { type SwitchChoice } from "./AgentSwitcher";
+import InviteModal from "./InviteModal";
 import ProfileModal from "./ProfileModal";
 import TerminalPane, { type TerminalHandle } from "./TerminalPane";
 import { PreviewPane, RoomChat, type Line } from "./Stage";
@@ -46,16 +49,25 @@ const platform = detectPlatform();
 let watcher = Promise.resolve();
 type Tab = "chat" | "room" | "preview" | "terminal";
 
+/**
+ * The coding workspace. Opens solo with your agent. A room is optional: press
+ * Invite to create or join one, and the agent session keeps running.
+ */
 export default function Cockpit({
   session,
-  leave,
+  room: code,
+  setRoom,
+  update,
+  reset,
 }: {
   session: Session;
-  leave: () => void;
+  room: string;
+  setRoom: (code: string) => void;
+  update: (patch: Partial<Session>) => void;
+  reset: () => void;
 }) {
   const {
     root,
-    code,
     id,
     name,
     agent: sessionAgent,
@@ -65,6 +77,7 @@ export default function Cockpit({
   } = session;
   const [sidebar, expand] = useState(true);
   const [tab, setTab] = useState<Tab>("chat");
+  const [invite, setInvite] = useState(false);
   const [profiles, setProfiles] = useState<AgentProfile[]>(() => loadProfiles());
   const [profileId, setId] = useState(() => session.profile?.id ?? loadActiveProfileId());
   const [editing, setEditing] = useState<AgentProfile | null>(null);
@@ -75,7 +88,6 @@ export default function Cockpit({
   const [conflict, setConflict] = useState<{ text: string; until: number } | null>(null);
   const [clock, setClock] = useState(Date.now());
   const [watchError, fail] = useState("");
-  const [gitIgnored, setIgnored] = useState(false);
   const [unread, setUnread] = useState(0);
   const [shellReady, setReady] = useState(false);
   const [queued, setQueued] = useState<string | null>(null);
@@ -99,6 +111,7 @@ export default function Cockpit({
   const command = account ? buildLaunchLine(account, platform) : agentCommand(preset, custom);
   const tui = !!agentInfo(preset).tui;
   const focused = useRef(false);
+  const folder = root.split(/[\\/]/).filter(Boolean).pop() || root;
 
   function record(player: string, action: string, text = "", time = Date.now()) {
     total(
@@ -170,7 +183,13 @@ export default function Cockpit({
     endpoint,
     incoming,
   );
-  const { room, locks, status, setPresence, touchFile } = socket;
+  const {
+    room: state,
+    locks,
+    status,
+    setPresence,
+    touchFile,
+  } = socket;
   const online = status === "connected";
   const active = useRef(locks);
   active.current = locks;
@@ -197,16 +216,8 @@ export default function Cockpit({
   }, [tab]);
 
   useEffect(() => {
-    let stopped = false;
-    excludeBus(root)
-      .then((ok) => {
-        if (!stopped) setIgnored(ok);
-      })
-      .catch(() => {});
-    return () => {
-      stopped = true;
-    };
-  }, [root]);
+    if (!code && tab === "room") setTab("chat");
+  }, [code, tab]);
 
   // After launching a CLI, wait for its first paint to go quiet, then type the
   // prompt the user sent from the chat composer.
@@ -277,7 +288,7 @@ export default function Cockpit({
               others.map((l) => names.current.get(l.playerId)).join(", ") +
               " is editing " +
               path +
-              " right now. Coordinate in .agent-bus.md before you both change it.";
+              " right now. Coordinate in the Co-op Brain before you both change it.";
             setConflict({ text: alert, until: Math.max(lockUntil, now + 8000) });
             record(name, "lock warning", alert);
           }
@@ -401,12 +412,26 @@ export default function Cockpit({
     );
   }
 
+  function connect(nextCode: string, nextEndpoint: string) {
+    if (nextEndpoint !== endpoint) update({ endpoint: nextEndpoint });
+    setRoom(nextCode);
+    setTab("chat");
+    notice(`Room ${nextCode} is live. Share the code so a teammate can join.`);
+  }
+
+  function leaveRoom() {
+    socket.leave();
+    setRoom("");
+    setConflict(null);
+    notice("You are back in solo mode. Your agent session is still running.");
+  }
+
   const conflictSeconds = conflict
     ? Math.max(0, Math.ceil((conflict.until - clock) / 1000))
     : 0;
 
   return (
-    <main className="cockpit">
+    <main className={"cockpit" + (code ? " in-room" : " solo")}>
       <header className="top">
         <div className="row">
           <button
@@ -421,9 +446,13 @@ export default function Cockpit({
             <SquareTerminal />
             VibeLobby
           </span>
-          <button className="code-pill" title="Copy room code" onClick={copyRoom}>
-            <code className="truncate max-w-32">{code}</code>
-            <Copy />
+          <button
+            className="project-chip"
+            title={`${root} · click to change project folder`}
+            onClick={reset}
+          >
+            <FolderGit2 />
+            <span className="truncate max-w-40">{folder}</span>
           </button>
         </div>
         <AgentSwitcher
@@ -434,98 +463,129 @@ export default function Cockpit({
           onAdd={addAccount}
         />
         <div className="row ml-auto">
-          <Battle
-            timer={room.timer}
-            offset={socket.clockOffset.current}
-            update={socket.setTimer}
-            online={online}
-          />
-          <button
-            disabled={!online}
-            aria-pressed={!!room.chaos}
-            title="Chaos Mode — adds a surprise rule for everyone in the room: Blind Preview, Swap Alert or No Undo."
-            onClick={() =>
-              socket.setChaos(
-                room.chaos
-                  ? null
-                  : modifiers[Math.floor(Math.random() * modifiers.length)],
-              )
-            }
-          >
-            <Dice5 />
-            Chaos Mode
-          </button>
-          <Push root={root} sync={socket.gitSync} notice={notice} />
-          <button
-            className="plain"
-            title="Leave room and close shell"
-            onClick={() => {
-              socket.leave();
-              leave();
-            }}
-          >
-            <LogOut />
-          </button>
+          {code ? (
+            <>
+              <button className="code-pill" title="Copy room code" onClick={copyRoom}>
+                <code className="truncate max-w-32">{code}</code>
+                <Copy />
+              </button>
+              <Battle
+                timer={state.timer}
+                offset={socket.clockOffset.current}
+                update={socket.setTimer}
+                online={online}
+              />
+              <button
+                disabled={!online}
+                aria-pressed={!!state.chaos}
+                title="Chaos Mode — adds a surprise rule for everyone in the room: Blind Preview, Swap Alert or No Undo."
+                onClick={() =>
+                  socket.setChaos(
+                    state.chaos
+                      ? null
+                      : modifiers[Math.floor(Math.random() * modifiers.length)],
+                  )
+                }
+              >
+                <Dice5 />
+                Chaos Mode
+              </button>
+              <Push
+                root={root}
+                sync={(branch, sha) => socket.gitSync(branch, sha)}
+                notice={notice}
+              />
+              <button
+                className="invite-btn"
+                title="Invite another teammate"
+                onClick={() => setInvite(true)}
+              >
+                <UserPlus />
+                Invite
+              </button>
+              <button
+                className="plain"
+                title="Leave room and keep coding solo"
+                onClick={leaveRoom}
+              >
+                <LogOut />
+              </button>
+            </>
+          ) : (
+            <>
+              <Push root={root} sync={() => true} notice={notice} />
+              <button
+                className="primary invite-cta"
+                title="Create a room and add a teammate to this session"
+                onClick={() => setInvite(true)}
+              >
+                <UserPlus />
+                Invite a friend
+              </button>
+            </>
+          )}
         </div>
       </header>
-      <div className="players row">
-        <span className="relay-inline mono">
-          <i className={"relay-dot " + (online ? "online" : "offline")} />
-          {online
-            ? "Relay connected"
-            : socket.error || status + " · " + endpoint}
-        </span>
-        {room.players.map((p) => {
-          const Icon = icons[p.agent ?? "custom"];
-          const file = [...locks]
-            .reverse()
-            .find((l) => l.playerId === p.id)?.path;
-          return (
-            <div
-              key={p.id}
-              className="badge"
-              title={[p.name, agentInfo(p.agent ?? "custom").label, file]
-                .filter(Boolean)
-                .join(" · ")}
-            >
-              <i className="dot" />
-              <strong className="truncate max-w-32">{p.name}</strong>
-              <Icon />
-              <span className="truncate max-w-48">
-                {file
-                  ? "Editing " + file
-                  : p.status === "active"
-                    ? "Thinking"
-                    : p.status === "done"
-                      ? "Done"
-                      : p.status === "away"
-                        ? "Away"
-                        : "Idle"}
-              </span>
-            </div>
-          );
-        })}
-        <select
-          className="ml-auto"
-          aria-label="My status"
-          disabled={!online}
-          value={room.players.find((p) => p.id === id)?.status ?? "idle"}
-          onChange={(e) =>
-            setPresence(e.target.value as "idle" | "active" | "done")
-          }
-        >
-          <option value="idle">Idle</option>
-          <option value="active">Thinking</option>
-          <option value="done">Done</option>
-        </select>
-      </div>
-      {room.chaos && (
+      {code && (
+        <div className="players row">
+          <span className="relay-inline mono">
+            <i className={"relay-dot " + (online ? "online" : "offline")} />
+            {online
+              ? "Room live"
+              : socket.error || status + " · " + endpoint}
+          </span>
+          {state.players.map((p) => {
+            const Icon = icons[p.agent ?? "custom"];
+            const file = [...locks]
+              .reverse()
+              .find((l) => l.playerId === p.id)?.path;
+            return (
+              <div
+                key={p.id}
+                className="badge"
+                title={[p.name, agentInfo(p.agent ?? "custom").label, file]
+                  .filter(Boolean)
+                  .join(" · ")}
+              >
+                <i className="dot" />
+                <strong className="truncate max-w-32">{p.name}</strong>
+                <Icon />
+                <span className="truncate max-w-48">
+                  {file
+                    ? "Editing " + file
+                    : p.status === "active"
+                      ? "Thinking"
+                      : p.status === "done"
+                        ? "Done"
+                        : p.status === "away"
+                          ? "Away"
+                          : "Idle"}
+                </span>
+              </div>
+            );
+          })}
+          <select
+            className="ml-auto"
+            aria-label="My status"
+            disabled={!online}
+            value={state.players.find((p) => p.id === id)?.status ?? "idle"}
+            onChange={(e) =>
+              setPresence(e.target.value as "idle" | "active" | "done")
+            }
+          >
+            <option value="idle">Idle</option>
+            <option value="active">Thinking</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+      )}
+      {code && state.chaos && (
         <div className="banner chaos">
           <Dice5 />
-          <strong>{room.chaos}</strong> ·{" "}
-          {room.chaos === "Blind Preview"
+          <strong>{state.chaos}</strong> ·{" "}
+          {state.chaos === "Blind Preview"
             ? "Live preview disabled for everyone"
-            : room.chaos === "Swap Alert"
+            : state.chaos === "Swap Alert"
               ? "Trade tasks with a teammate"
               : "Challenge rule: avoid undo"}
         </div>
@@ -566,16 +626,16 @@ export default function Cockpit({
             root={root}
             revision={revision}
             locks={locks}
-            players={room.players}
+            players={state.players}
           />
           <AgentBusPanel
             acknowledged={acknowledged}
             revision={busRevision}
             root={root}
             online={online}
-            bus={room.bus}
+            bus={state.bus}
             update={socket.updateBus}
-            gitIgnored={gitIgnored}
+            name={name}
           />
         </aside>
         <section className="mainpane">
@@ -587,15 +647,17 @@ export default function Cockpit({
               <MessageSquare />
               Agent Chat
             </button>
-            <button
-              aria-pressed={tab === "room"}
-              onClick={() => setTab("room")}
-            >
-              <Users />
-              Room Chat
-              <span className="tab-sub">with teammates</span>
-              {unread > 0 && <i className="count-badge">{unread}</i>}
-            </button>
+            {code && (
+              <button
+                aria-pressed={tab === "room"}
+                onClick={() => setTab("room")}
+              >
+                <Users />
+                Room Chat
+                <span className="tab-sub">with teammates</span>
+                {unread > 0 && <i className="count-badge">{unread}</i>}
+              </button>
+            )}
             <button
               aria-pressed={tab === "preview"}
               onClick={() => setTab("preview")}
@@ -649,10 +711,12 @@ export default function Cockpit({
                   onSend={sendPrompt}
                   onOpenTerminal={() => setTab("terminal")}
                   notice={notice}
+                  solo={!code}
+                  onInvite={() => setInvite(true)}
                 />
               )}
             </div>
-            {tab === "room" && (
+            {code && tab === "room" && (
               <RoomChat
                 log={log.current}
                 count={count}
@@ -664,7 +728,7 @@ export default function Cockpit({
             )}
             {tab === "preview" && (
               <PreviewPane
-                blind={room.chaos === "Blind Preview"}
+                blind={code ? state.chaos === "Blind Preview" : false}
                 notice={notice}
               />
             )}
@@ -699,6 +763,16 @@ export default function Cockpit({
           onDuplicate={duplicateProfile}
           onDelete={deleteProfile}
           onClose={closeProfileModal}
+        />
+      )}
+      {invite && (
+        <InviteModal
+          activeCode={code}
+          endpoint={endpoint}
+          onConnect={connect}
+          onDisconnect={leaveRoom}
+          onEndpoint={(value) => update({ endpoint: value })}
+          onClose={() => setInvite(false)}
         />
       )}
     </main>

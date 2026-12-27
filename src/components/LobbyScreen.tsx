@@ -2,17 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   Check,
-  ChevronDown,
-  Copy,
   FolderOpen,
-  Shuffle,
+  Sparkles,
   SquareTerminal,
   Unplug,
   X,
 } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { checkCli } from "../lib/tauriApi";
-import { agentCommand, icons, pickableAgents } from "../lib/agents";
+import { agentCommand, pickableAgents } from "../lib/agents";
 import {
   cloneProfile,
   loadProfiles,
@@ -24,27 +22,44 @@ import {
   type AgentProfile,
   type PresetId,
 } from "../lib/profiles";
-import { useRelayHealth } from "../hooks/useRelayHealth";
-import { agents, roomCode, type Agent } from "../types/protocol";
+import { agents, type Agent } from "../types/protocol";
 import AccountBar from "./AccountBar";
 import ProfileModal from "./ProfileModal";
 
-export { icons };
+export type Session = {
+  name: string;
+  agent: Agent;
+  preset: string;
+  profileId: string;
+  custom: string;
+  root: string;
+  endpoint: string;
+  id: string;
+  profile: AgentProfile | null;
+};
 
-const defaults = {
+export type Preferences = {
+  name: string;
+  agent: Agent;
+  preset: string;
+  profileId: string;
+  custom: string;
+  root: string;
+  endpoint: string;
+};
+
+const defaults: Preferences = {
   name: "",
-  agent: "claude" as Agent,
+  agent: "claude",
   preset: "claude",
   profileId: "",
   custom: "",
   root: "",
-  code: "",
   endpoint: "ws://localhost:8787",
 };
-export type Session = typeof defaults & { id: string; profile: AgentProfile | null };
 const key = "vibelobby.preferences";
 
-function preferences(): typeof defaults {
+export function loadPreferences(): Preferences {
   try {
     const data = JSON.parse(localStorage.getItem(key) || "{}");
     if (!data || typeof data !== "object") return { ...defaults };
@@ -70,9 +85,38 @@ function preferences(): typeof defaults {
   return { ...defaults };
 }
 
-function freshCode() {
-  const raw = crypto.randomUUID().replace(/[^a-z0-9]/gi, "").slice(0, 6).toUpperCase();
-  return "VIBE-" + raw;
+export function savePreferences(prefs: Preferences) {
+  try {
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        name: prefs.name,
+        agent: prefs.agent,
+        preset: prefs.preset,
+        profileId: prefs.profileId,
+        custom: prefs.custom,
+        root: prefs.root,
+        endpoint: prefs.endpoint,
+      }),
+    );
+  } catch {
+    /* Still allow entering the workspace. */
+  }
+}
+
+/** Build a Session from saved preferences, or null when this is a first run. */
+export function savedSession(): Session | null {
+  const prefs = loadPreferences();
+  if (!prefs.root.trim() || !prefs.name.trim()) return null;
+  const profiles = loadProfiles();
+  const account = profiles.find((item) => item.id === prefs.profileId) ?? null;
+  return {
+    ...prefs,
+    name: prefs.name.trim(),
+    root: prefs.root.trim(),
+    id: crypto.randomUUID(),
+    profile: account,
+  };
 }
 
 type CliState = "checking" | "ready" | "missing" | "unavailable";
@@ -126,56 +170,18 @@ function AgentSetupHint({ tool, text }: { tool: string; text: string }) {
   return <p className="hint agent-setup">{text}</p>;
 }
 
-function RelayStatus({ endpoint }: { endpoint: string }) {
-  const health = useRelayHealth(endpoint);
-  let hint = "";
-  if (health === "offline") {
-    try {
-      const url = new URL(endpoint);
-      hint = loopback(url)
-        ? "Relay unreachable. Run `npm run relay` in the VibeLobby folder."
-        : "Relay unreachable. Check the relay URL under Advanced.";
-    } catch {
-      hint = "Relay unreachable. Check the relay URL under Advanced.";
-    }
-  }
-  return (
-    <div className={`relay-box ${health}`}>
-      <span
-        className="relay-pill"
-        role="status"
-        title={
-          health === "online"
-            ? `Relay is reachable at ${endpoint}`
-            : `Relay check for ${endpoint}`
-        }
-      >
-        <i className="relay-dot" />
-        {health === "online"
-          ? "Relay reachable"
-          : health === "offline"
-            ? "Relay unreachable"
-            : "Checking relay…"}
-      </span>
-      {hint && <small className="relay-hint">{hint}</small>}
-    </div>
-  );
-}
-
+/**
+ * First-run setup. The app opens straight into the coding workspace once a
+ * project and agent are chosen. Rooms are optional and live behind Invite.
+ */
 export default function LobbyScreen({ enter }: { enter: (session: Session) => void }) {
-  const [advanced, expand] = useState(false);
-  const [mode, setMode] = useState<"create" | "join">("create");
-  const [prefs, set] = useState(() => {
-    const saved = preferences();
-    return saved.code ? saved : { ...saved, code: freshCode() };
-  });
+  const [prefs, set] = useState<Preferences>(() => loadPreferences());
   const [error, fail] = useState("");
-  const [copied, setCopied] = useState(false);
   const [profiles, setProfiles] = useState<AgentProfile[]>(() => loadProfiles());
   const [editing, setEditing] = useState<AgentProfile | null>(null);
   const [adding, setAdding] = useState<PresetId | null>(null);
-  const change = (patch: Partial<typeof prefs>) => set((prev) => ({ ...prev, ...patch }));
-  const { agent, custom, root, name, code, endpoint, profileId } = prefs;
+  const change = (patch: Partial<Preferences>) => set((prev) => ({ ...prev, ...patch }));
+  const { agent, custom, root, name, profileId } = prefs;
   const preset = (presetIds.includes(prefs.preset as PresetId)
     ? prefs.preset
     : agent) as PresetId;
@@ -228,18 +234,12 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
     setAdding(null);
   }
 
-  function switchMode(next: "create" | "join") {
-    setMode(next);
-    fail("");
-    if (next === "create" && !code.trim()) change({ code: freshCode() });
-  }
-
   async function pick() {
     try {
       const folder = await open({
         directory: true,
         multiple: false,
-        title: "Choose repository",
+        title: "Choose project folder",
       });
       if (folder) {
         change({ root: folder });
@@ -250,63 +250,23 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
     }
   }
 
-  function copyCode() {
-    const value = code.trim().toUpperCase();
-    if (!value) return;
-    navigator.clipboard.writeText(value).then(
-      () => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1600);
-      },
-      () => fail("Copy failed. Select the room code and copy it: " + value),
-    );
-  }
-
   function submit(e: FormEvent) {
     e.preventDefault();
-    const room = roomCode.safeParse(code.trim()).data;
-    if (!room)
-      return fail("Use 1–48 letters, digits, hyphens or underscores for the room code.");
     if (!name.trim()) return fail("Enter your display name.");
-    if (!root.trim()) return fail("Pick the repository folder your agent should work in.");
+    if (!root.trim()) return fail("Pick the project folder your agent should work in.");
     if (!tool) return fail("Enter the command for your custom agent.");
     if (preset === "custom" && /[\x00-\x1f\x7f]/.test(custom))
       return fail("Enter a single command line.");
-    let url;
-    try {
-      url = new URL(endpoint.trim() || defaults.endpoint);
-    } catch {
-      expand(true);
-      return fail("Invalid relay URL.");
-    }
-    if (
-      !isRelay(url) ||
-      url.username ||
-      url.password ||
-      url.pathname !== "/" ||
-      url.search ||
-      url.hash
-    ) {
-      expand(true);
-      return fail(
-        "Use a wss:// relay origin or a local ws:// address without a path or credentials.",
-      );
-    }
-    const data = {
+    const data: Preferences = {
       ...prefs,
+      name: name.trim(),
       agent: relayAgent(account?.agentId ?? preset),
       preset,
       profileId: account?.id ?? "",
-      name: name.trim(),
-      code: room,
-      endpoint: url.origin,
       root: root.trim(),
+      endpoint: prefs.endpoint.trim() || defaults.endpoint,
     };
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch {
-      /* Still allow joining. */
-    }
+    savePreferences(data);
     enter({ ...data, id: crypto.randomUUID(), profile: account });
   }
 
@@ -320,11 +280,24 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
               VibeLobby
             </div>
             <p className="tagline">
-              Two people, two agents, one repo. Pick your CLI, share a room code and vibe
-              code — no terminal required.
+              Your AI coding cockpit. Start solo in seconds with your own CLI. Invite a friend
+              when you are ready — no room required.
             </p>
+            <ul className="start-points">
+              <li>
+                <Sparkles />
+                Works solo first. Rooms are one click away.
+              </li>
+              <li>
+                <Sparkles />
+                Local voice dictation. Free, no account.
+              </li>
+              <li>
+                <Sparkles />
+                One shared brain for ideas, in your repo.
+              </li>
+            </ul>
           </div>
-          <RelayStatus endpoint={endpoint} />
         </header>
 
         <form className="lobby-card" onSubmit={submit}>
@@ -334,7 +307,7 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
               <div>
                 <h2 id="step-agent">Pick your agent</h2>
                 <p>
-                  Runs the real CLI on this PC — your local skills, MCPs and logins keep
+                  Runs the real CLI on this computer — your local skills, MCPs and logins keep
                   working.
                 </p>
               </div>
@@ -411,35 +384,17 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
             </div>
           </section>
 
-          <section className="step" aria-labelledby="step-room">
+          <section className="step" aria-labelledby="step-project">
             <header className="step-head">
               <span className="step-num">2</span>
               <div>
-                <h2 id="step-room">Pick your repo &amp; room</h2>
-                <p>Your agent works inside a local folder. Your friend runs their own.</p>
+                <h2 id="step-project">Pick your project</h2>
+                <p>
+                  Your agent works inside this local folder. Invite a teammate later and they work
+                  in their own copy.
+                </p>
               </div>
             </header>
-
-            <div className="seg" role="tablist" aria-label="Room mode">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "create"}
-                aria-pressed={mode === "create"}
-                onClick={() => switchMode("create")}
-              >
-                Create Room
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === "join"}
-                aria-pressed={mode === "join"}
-                onClick={() => switchMode("join")}
-              >
-                Join Friend
-              </button>
-            </div>
 
             <div className="form-grid">
               <label>
@@ -455,7 +410,7 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
               </label>
 
               <div className="field">
-                <label htmlFor="repository">Repository folder</label>
+                <label htmlFor="repository">Project folder</label>
                 <div className="row">
                   <input
                     id="repository"
@@ -463,7 +418,7 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
                     required
                     value={root}
                     onChange={(e) => change({ root: e.target.value })}
-                    placeholder="Path to your local repo"
+                    placeholder="Path to your local project or repo"
                   />
                   <button type="button" onClick={pick}>
                     <FolderOpen />
@@ -471,64 +426,10 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
                   </button>
                 </div>
                 <small>
-                  Shared handoff notes sync to <code>.agent-bus.md</code> — kept out of
-                  git status.
+                  Works with any folder. Git is optional until you push. Ideas and notes live in{" "}
+                  <code>.agent-bus.md</code> inside it.
                 </small>
               </div>
-
-              {mode === "create" ? (
-                <div className="field">
-                  <label htmlFor="code">Room code to share</label>
-                  <div className="row">
-                    <input
-                      id="code"
-                      className="mono uppercase"
-                      value={code}
-                      required
-                      maxLength={48}
-                      placeholder="VIBE-XXXXXX"
-                      onChange={(e) => change({ code: e.target.value })}
-                      onFocus={(e) => e.currentTarget.select()}
-                    />
-                    <button
-                      type="button"
-                      title="Generate a new room code"
-                      onClick={() => {
-                        change({ code: freshCode() });
-                        setCopied(false);
-                      }}
-                    >
-                      <Shuffle />
-                      New
-                    </button>
-                    <button
-                      type="button"
-                      className={copied ? "copied" : ""}
-                      title="Copy the room code so you can send it to your friend"
-                      disabled={!code.trim()}
-                      onClick={copyCode}
-                    >
-                      {copied ? <Check /> : <Copy />}
-                      {copied ? "Copied" : "Copy Room Code"}
-                    </button>
-                  </div>
-                  <small>Your friend chooses “Join Friend” and pastes this code.</small>
-                </div>
-              ) : (
-                <label>
-                  Friend's room code
-                  <input
-                    className="mono uppercase"
-                    required
-                    value={code}
-                    maxLength={48}
-                    placeholder="Paste the code your friend sent you"
-                    onChange={(e) => change({ code: e.target.value })}
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
-                  <small>Use trusted rooms only: anyone with the code can join.</small>
-                </label>
-              )}
             </div>
 
             {error && (
@@ -538,9 +439,13 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
             )}
 
             <button className="primary lobby-go">
-              {mode === "create" ? "Create Room & Start" : "Join Friend's Room"}
+              Start coding
               <ArrowRight />
             </button>
+            <small className="start-note">
+              Opens straight into your workspace. Add a teammate anytime with{" "}
+              <b>Invite a friend</b>.
+            </small>
           </section>
 
           <footer className="lobby-foot">
@@ -548,32 +453,6 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
               <span>CLI check</span>
               <CliStatus tool="git" />
               {tool && <CliStatus key={tool} tool={tool} />}
-            </div>
-            <div className="advanced-wrap">
-              <button
-                type="button"
-                className="advanced"
-                aria-expanded={advanced}
-                aria-controls="relay-settings"
-                onClick={() => expand(!advanced)}
-              >
-                Advanced relay settings <ChevronDown />
-              </button>
-              <div id="relay-settings" hidden={!advanced}>
-                <label>
-                  Relay URL
-                  <input
-                    className="mono"
-                    value={endpoint}
-                    placeholder={defaults.endpoint}
-                    onChange={(e) => change({ endpoint: e.target.value })}
-                  />
-                  <small>
-                    Leave as is for the local relay (start it with{" "}
-                    <code>npm run relay</code>), or enter a wss:// relay address.
-                  </small>
-                </label>
-              </div>
             </div>
           </footer>
         </form>
@@ -595,6 +474,3 @@ export default function LobbyScreen({ enter }: { enter: (session: Session) => vo
 
 export const loopback = (url: URL) =>
   ["localhost", "127.0.0.1"].includes(url.hostname);
-function isRelay(url: URL) {
-  return url.protocol === "wss:" || (url.protocol === "ws:" && loopback(url));
-}

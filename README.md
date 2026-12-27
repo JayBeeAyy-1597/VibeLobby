@@ -1,25 +1,24 @@
 # VibeLobby
 
-**Free-forever, no-API-key multiplayer vibe coding powered by your own Claude Code, Codex, OpenCode, or Ollama CLI.**
+**The co-op cockpit for AI coding.** Start solo with your own Claude Code, Codex, OpenCode, Freebuff or Ollama CLI. Invite a friend when you want. One shared brain for ideas. Free, local voice dictation. No API keys, no per-seat fees.
 
 [![MIT License](https://img.shields.io/badge/license-MIT-22863a)](LICENSE)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-24c8db?logo=tauri)](https://v2.tauri.app/)
 [![Windows and macOS](https://img.shields.io/badge/desktop-Windows%20%2F%20macOS-526477)](#download-vibelobby)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-8250df)](#contributing--mit-license)
 
-[Run locally](#local-quickstart) · [Host a relay](#2-minute-free-cloudflare-deploy) · [Architecture](docs/ARCHITECTURE.md)
+[Download](#download-vibelobby) · [Why VibeLobby](#why-vibelobby) · [Voice dictation](#local-voice-dictation) · [Co-op Brain](#the-co-op-brain) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Download VibeLobby
 
-[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.1.0-preview.1/VibeLobby_0.1.0_universal.dmg)
-[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-EXE-0078d4?style=for-the-badge)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.1.0-preview.1/VibeLobby_0.1.0_x64-setup.exe)
+[![Download for Mac](https://img.shields.io/badge/Download%20for%20Mac-DMG-24292f?style=for-the-badge&logo=apple)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.2.0/VibeLobby_0.2.0_universal.dmg)
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-EXE-0078d4?style=for-the-badge&logo=windows)](https://github.com/arbhlabs/VibeLobby/releases/download/v0.2.0/VibeLobby_0.2.0_x64-setup.exe)
 
-**Mac (Apple Silicon and Intel).** Open the DMG and drag VibeLobby into Applications. This preview is not notarized, so macOS may block the first launch.
+- **Mac (Apple Silicon and Intel):** open the DMG and drag VibeLobby into Applications. The preview is not notarized, so on first launch use right-click → Open.
+- **Windows (x64):** run the installer and follow the setup prompts.
+- **Linux:** in development. The stack is cross-platform; a Linux build is not shipped yet.
 
-**Windows (x64).** Open the downloaded installer and follow the setup prompts.
-
-After installation, choose a CLI you already have installed. To share a room, connect both apps to the same [relay](#2-minute-free-cloudflare-deploy).
-
+The app opens straight into your workspace. Pick a CLI you already use, pick a project folder, and start.
 
 ## Demo
 
@@ -27,24 +26,73 @@ After installation, choose a CLI you already have installed. To share a room, co
 
 https://github.com/user-attachments/assets/218a472b-6f2d-461b-bd98-6c4da708d25f
 
-| Lobby | Cockpit |
-| --- | --- |
-| ![VibeLobby Lobby with agent presets, room code, and repository picker](docs/assets/lobby.png) | ![VibeLobby Cockpit with teammate presence, shared notes, session timeline, and terminal](docs/assets/cockpit.png) |
+## Why VibeLobby
 
-## Why VibeLobby?
+Your friend asks: *why not Slack, or just GitHub?*
 
-Cloud IDEs can put multiplayer behind a paywall or meter AI work with credits. VibeLobby gives you a shared room while each teammate keeps their own checkout, editor, and CLI. Bring the CLI subscription or local model you already use. VibeLobby adds no per-seat fees or AI credits, and your CLI provider's login, plan, and limits still apply.
+Because Slack is talk and GitHub is paperwork. Neither one drives your agent. People copy a plan into Slack, copy it into a terminal, copy the result into a GitHub comment, and repeat — minutes per handoff, and the agent never sees any of it.
+
+VibeLobby is the shared live state your agents actually read and act on. Each person keeps their own checkout, editor and CLI login. Events cross the relay in milliseconds, not minutes:
+
+| | Slack | GitHub | **VibeLobby** |
+| --- | --- | --- | --- |
+| Who reads it | People | People (later) | **People and their AI agents, live** |
+| Speed of a handoff | Copy, paste, wait | Commit, push, pull, comment | **Relay event in milliseconds** |
+| Drives your coding agent | No | No | **Yes — it runs in the app** |
+| Good solo | Awkward | Yes, for code | **Yes — chat-first cockpit from second one** |
+| Shared ideas and decisions | Scroll forever | Issues and PRs | **Co-op Brain file in your repo, synced live** |
+| Voice input | Paid add-ons | No | **Built-in local dictation, free** |
+| Price | Per seat | Per seat for teams | **Free, MIT, bring your own CLI login** |
+
+**The pitch in one line:** open the app and you are already coding solo with your agent. Add people when you want — no lobby to set up first, no room to leave your work for. While you are together, the app does the glue work in code: it watches files, warns about edit conflicts, shares the brain, and pushes the branch in one click.
+
+### Solo first, invite when ready
+
+1. **Open VibeLobby.** It opens straight into your workspace — no room picker in the way.
+2. **Work solo.** Your agent runs in your project folder. Every idea goes into the Co-op Brain. Push the branch when you like.
+3. **Press Invite a friend.** Create a room, copy the code, send it. Your agent session keeps running. Your friend joins with the code. Both of you now share live presence, Room Chat, the same brain, the timer and conflict warnings.
+4. **Leave anytime.** Leave room and keep coding solo in the same session.
 
 ## Key features
 
 | Feature | What you get |
 | --- | --- |
-| Agent Presence | See who is in the room, which agent they picked, and their status. |
-| No-Nuke Soft File Locks | Get a 30-second advisory warning when a teammate touches the same path. You can still edit the file. |
-| Live `.agent-bus.md` sync | Share decisions and handoffs as Markdown. Each update replaces the shared note. |
-| Build Battle Timer | Start a shared 15-, 30-, or 60-minute countdown. |
-| Chaos Mode | Set a shared challenge for the round. |
-| Session Log Export | Save your session event timeline as JSON with **Export Session Log**. |
+| Solo-first workspace | Opens straight into Agent Chat in your project. No lobby gate. |
+| Agent Presence | See who is in the room, which CLI they use, and what they are doing. |
+| Co-op Brain | Ideas, decisions and handoffs in `.agent-bus.md` inside your repo. Every agent reads it. Live-synced in a room, in git otherwise. |
+| Local voice dictation | Press the mic and talk. A local Whisper model turns speech into text on your computer. Free, offline after one download. |
+| No-Nuke Soft File Locks | A 30-second advisory warning when a teammate edits the same path. You can still edit it. |
+| Room Chat | Message people, separate from your agent. Unread counter in the tab. |
+| Build Battle Timer | Shared 15-, 30- or 60-minute countdown. |
+| Chaos Mode | A surprise shared rule for the round: Blind Preview, Swap Alert or No Undo. |
+| One-click Push Branch | Review changes, commit and push from the app. |
+| Session Log Export | Save the room timeline as JSON. |
+
+## The Co-op Brain
+
+The Co-op Brain is one Markdown file in the root of your project: `.agent-bus.md`.
+
+- **Type an idea** in the Co-op Brain panel and press Enter. It adds a checkbox line with your name and time. Tick ideas off as you go. You can also edit the Markdown directly.
+- **Your agent reads it.** Each prompt can carry a context note pointing to the brain. Any CLI or editor that writes the file syncs to the room.
+- **Alone:** the brain is saved in the repo, so it travels with your code. Commit it.
+- **With friends:** in a room it syncs live in milliseconds. When you invite someone into a fresh room, your solo brain comes with you.
+- **Share it across machines:** push the repo to GitHub — teammates pull the brain with the code. Or keep the repo in a Google Drive folder to share the whole project and brain through Drive.
+
+## Local voice dictation
+
+Press the microphone in the Agent Chat composer, speak, and press it again. The text lands in your prompt.
+
+- **Local model:** Whisper runs in a Web Worker on this computer with Transformers.js (ONNX). No account, no subscription, no WhisperFlow.
+- **Pick your quality** under **Voice** in the composer footer:
+
+  | Model | Download | Notes |
+  | --- | --- | --- |
+  | Balanced (default) | ~80 MB | Fast on any computer. Tuned for English. |
+  | Best | ~250 MB | Higher accuracy for English, takes a few seconds per sentence. |
+
+- **Downloads once.** The model is cached by the app. After that, dictation works offline. Audio never leaves the computer.
+- **30-second clips.** Recording stops by itself at 30 seconds. Press **Download model now** in the Voice menu to pre-download.
+- **Microphone permission:** the first recording asks for microphone access. On macOS, allow VibeLobby in System Settings → Privacy & Security → Microphone.
 
 ## How it works
 
@@ -61,11 +109,11 @@ Local shell, Git, files               Local shell, Git, files
                                + SQLite Durable Object
 ```
 
-Use Git to exchange source changes. The Node relay forgets rooms on exit. Cloudflare persists notes, timer and challenge state.
+Each client runs its own CLI locally. The relay shares presence, room chat, the Co-op Brain, the timer and Chaos Mode. Use Git to exchange source changes. The Node relay forgets rooms on exit. Cloudflare persists the brain, timer and Chaos state.
 
 ## Local quickstart
 
-Install Node.js 22.18+, npm, Git, Rust and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/). First installs and Rust builds take longer.
+Install Node.js 22.18+, npm, Git, Rust and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
 git clone https://github.com/arbhlabs/VibeLobby.git
@@ -74,47 +122,37 @@ npm install
 node relay/local-server.mjs
 ```
 
-Leave the relay running. In another terminal at the project root run
+Leave the relay running. In another terminal at the project root:
 
 ```sh
 npm run tauri dev
 ```
 
-Pick a name, agent, room code and repository. **Advanced → Relay URL** defaults to `ws://localhost:8787`. Joining saves preferences locally. Click **Launch Agent** to start the CLI.
+Pick your agent, name and project folder, then click **Start coding**. To invite someone, click **Invite a friend**, create a room and share the code. The room connects to `ws://localhost:8787` by default; change it under **Relay settings**.
 
-For two Windows clients, keep the relay running and replace the dev command with these PowerShell commands. Snap the windows left and right with Win+Left and Win+Right. Use distinct names, separate checkouts and the same room code.
+### 2-minute free Cloudflare relay
 
-```powershell
-npx tauri build --debug --no-bundle
-1..2 | ForEach-Object { Start-Process .\src-tauri\target\debug\vibelobby.exe }
-```
-
-## 2-minute free Cloudflare deploy
-
-The included SQLite Durable Object supports [Workers Free limits](https://developers.cloudflare.com/durable-objects/platform/pricing/).
+Anyone with a room code can join. The relay has no authentication. Use trusted rooms only.
 
 1. After npm install, run `npx wrangler login` if needed.
-2. From the project root run `cd relay && npx wrangler deploy`. The included wrangler.toml defines the ROOMS binding and Lobby migration.
-3. Change the printed Worker origin from `https://` to `wss://`. Paste it under **Advanced → Relay URL** on each client without a room path.
+2. From the project root run `cd relay && npx wrangler deploy`. `wrangler.toml` defines the ROOMS binding and Lobby migration.
+3. Change the printed Worker origin from `https://` to `wss://`. Put it under **Invite → Relay settings** on each client.
 
-**Use trusted rooms only.** Anyone with the endpoint and room code can join, see shared paths and messages, and change shared notes. The relay has no authentication. Back up existing notes before joining, keep secrets out of the bus and review synced instructions before sharing them with agents.
+Keep secrets out of the brain. Review notes before sharing them with agents.
 
 ## What we verified
 
 <details>
-<summary>Verification results & automated test suite</summary>
+<summary>Verification results and automated checks</summary>
 
 | Check | Result |
 | --- | --- |
-| Local room smoke test | Two simulated clients joined from separate dummy Git checkouts on `main`. Both saw presence updates and back-to-back touches on `src/App.tsx`. The relay preserved the exact `.agent-bus.md` payload and synced the 15-minute timer, chaos setting, and chat. A third client received current membership, notes, timer, and chaos in its first snapshot. |
-| Node and Cloudflare relay tests | 4 passed. Coverage includes reconnects, local Cloudflare workerd with SQLite, lock expiry, and room state restoration. |
-| Rust tests | 4 passed. Coverage includes workspace and CLI discovery, file watching, Git with a local remote, and PTY startup and exit. |
-| Windows desktop | Two debug executable instances opened concurrently, rendered windows on an isolated desktop, and were still running after three seconds. |
-| Frontend and relay checks | TypeScript, Vite production build, and relay syntax checks passed. |
+| Frontend build and TypeScript | `npm run build` passes. |
+| Node tests | Agent view, profiles, brain, voice helpers, relay and hook tests pass. |
+| Rust tests | Workspace, file watching, Git with a local remote, PTY and instance helpers pass. |
+| Installers | Windows NSIS installer built on Windows. macOS universal DMG and Windows installer built by GitHub Actions on a `v*` tag. |
 
-The smoke test used synthetic fixtures with a dummy README and `src/App.tsx` in each checkout. macOS runtime testing and a live Cloudflare deployment were outside this run.
-
-To reproduce the automated checks, free port 8787 first, then run these from the project root.
+macOS runtime behavior and a live Cloudflare deployment are not verified by these checks. The Mac build is not notarized.
 
 ```sh
 node --check relay/local-server.mjs
@@ -124,10 +162,8 @@ npm run check:relay
 npm run build
 ```
 
-[Relay tests and fixtures](tests/relay.test.mjs) · [Rust tests and fixtures](src-tauri/src/tests.rs)
-
 </details>
 
 ## Contributing & MIT License
 
-PRs are welcome. For bugs, include your OS, the relay you used, and the steps to reproduce. See the [architecture and test commands](docs/ARCHITECTURE.md) before opening a PR. VibeLobby is released under the [MIT License](LICENSE).
+PRs are welcome. For bugs, include your OS, the relay you used, and steps to reproduce. Read the [architecture notes](docs/ARCHITECTURE.md) before opening a PR. VibeLobby is released under the [MIT License](LICENSE).

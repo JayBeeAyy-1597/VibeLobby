@@ -19,3 +19,6 @@ vibelobby-qa-*.mjs
 *.tmp
 *.bak
 *.swp
+
+# Bundled ONNX runtime for local voice (copied from node_modules at build)
+public/ort/
